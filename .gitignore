@@ -1,0 +1,41 @@
+# Confidential client data — NEVER track these
+data/
+outputs/
+
+# Secrets
+.env
+.env.local
+*.key
+*.pem
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# OS
+.DS_Store
+Thumbs.db
+._*
+
+# IDE
+.vscode/
+.idea/
+.cursor/
+.claude/
+
+# Archives
+*.zip
+*.tar.gz
+*.7z
+
+# Temp
+*.tmp
+*.swp
+*.swo

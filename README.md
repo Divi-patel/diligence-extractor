@@ -1,0 +1,58 @@
+# diligence-extractor
+
+A staged pipeline for converting heterogeneous diligence PDFs (contracts, financial statements, operational reports, scanned regulatory forms, real estate records) into clean Markdown + queryable structured tables, with a per-doc manifest and silent-failure detection.
+
+> **Status:** prototype migrated from `Learning/coding/extra/markitdown_pdf_experiments/`. Validated end-to-end on 6 Lockport diligence docs (2026-04-22). Active improvement work in [`docs/plans/improvements.md`](docs/plans/improvements.md).
+
+## What this does
+
+For each PDF you feed it:
+
+1. **Triage** — classify scanned vs native, doc class, page count, watermark presence, orientation
+2. **Route & convert** — dispatch to markitdown (prose) or docling (tables); flag scanned docs for OCR
+3. **Validate** — content-level checks (unique-token count, line length, repeat ratio) to catch silent failures
+4. **Store** — write per-doc Markdown + a manifest.json with full provenance
+
+## Repo layout
+
+```
+diligence-extractor/
+├── scripts/                  # the pipeline code
+├── docs/                     # architecture, nuances catalog, plans, findings
+│   ├── architecture.md
+│   ├── nuances.md            # 19 documented PDF failure modes
+│   ├── findings/             # per-asset experiment results
+│   └── plans/                # active + completed plans
+├── data/                     # ◾ GITIGNORED — confidential source PDFs
+├── outputs/                  # ◾ GITIGNORED — generated conversion outputs
+└── tests/                    # regression fixtures (planned)
+```
+
+## Quick start
+
+```bash
+# install deps (markitdown, docling, pdfplumber)
+pip install -r requirements.txt
+
+# convert a single PDF or a folder
+python scripts/pipeline.py /path/to/pdfs --out outputs/<run_name>
+```
+
+Outputs land in `outputs/<run_name>/` with a `manifest.json` summarizing each doc's triage / routing / convert / validate result.
+
+## Where things live
+
+- **Architecture & design:** [`docs/architecture.md`](docs/architecture.md)
+- **Failure-mode catalog:** [`docs/nuances.md`](docs/nuances.md)
+- **Active improvements roadmap:** [`docs/plans/improvements.md`](docs/plans/improvements.md)
+- **Lockport experiment findings:** [`docs/findings/lockport/`](docs/findings/lockport/)
+
+## Status
+
+- Pipeline prototype: working
+- Currently handles: native-text PDFs (markitdown for prose, docling for tables)
+- Doesn't yet handle (planned, see improvements.md): scanned PDFs (OCR), data-integrity validation, multi-page triage sampling, structured table → DuckDB layer
+
+## Provenance
+
+Originally built inside the user's Obsidian Learning vault as an experiment. Promoted to its own repo on 2026-05-08 to separate active project work (code + data) from general knowledge (tool guides, principles).
