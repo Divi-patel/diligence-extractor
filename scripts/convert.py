@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import subprocess
+import sys
 import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -39,7 +40,7 @@ def _pick_tool(triage: TriageResult) -> str:
 
 def _run_markitdown(pdf_path: Path, out_md: Path) -> tuple[int, str]:
     proc = subprocess.run(
-        ["markitdown", str(pdf_path), "-o", str(out_md)],
+        [sys.executable, "-m", "markitdown", str(pdf_path), "-o", str(out_md)],
         capture_output=True, text=True,
     )
     return proc.returncode, proc.stderr[-500:] if proc.stderr else ""
@@ -48,7 +49,7 @@ def _run_markitdown(pdf_path: Path, out_md: Path) -> tuple[int, str]:
 def _run_docling(pdf_path: Path, out_md: Path) -> tuple[int, str]:
     out_dir = out_md.parent
     proc = subprocess.run(
-        ["docling", str(pdf_path), "--to", "md", "--output", str(out_dir)],
+        [sys.executable, "-m", "docling.cli.main", str(pdf_path), "--to", "md", "--output", str(out_dir)],
         capture_output=True, text=True,
     )
     produced = out_dir / (pdf_path.stem + ".md")
