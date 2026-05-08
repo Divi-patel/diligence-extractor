@@ -8,21 +8,26 @@ The "born-structured" side of the diligence data room: Excel, CSV, and structure
 
 ---
 
-## TL;DR — what's there, ranked by modeling value
+## High-value sources — quick map (shareable)
 
-| Rank | Source | What it gives | Modeling gap closed (renewablesinfo profile §11/§13) |
-|---|---|---|---|
-| 🟢 1 | **MOR Excel files** (`3.4.20.x.12 monthly_report_data <year>.xls`, 5 years × 12 sheets) | Daily-grain operational data: ambient temp, net/gross output per CTG, station load, fuel usage, **steam delivery to host (DHTS)** | Heat rate (compute), monthly fuel burn, **steam delivery (this is rare data not in EIA)** |
-| 🟢 2 | **GADS Rollup** (`3.6.3.7 LEA GADS Rollup_2020_2025.xlsx`, 6 sheets) | NERC GADS standardized: `mgRepSetEventHrs`, `mgRepSetPerf`, etc. Event-level outage records 2020–2025 with cause codes + EFOR calculations | Forced outage rate (EFORd), capacity factor at performance vintage |
-| 🟢 3 | **DMNC test data** (`3.6.1.5 Lockport DMNC CC 1-3 Winter 2025.xls`) + UCAP image files | Tested seasonal capacity values (PMPC, DMNC) | NYISO ICAP capacity input (per-season, post-test) |
-| 🟢 4 | **Index file** (`index-2026-04-19T01:03:48.171Z.xlsx`) | Seller's data room manifest — 1,138 rows of `(Kind, Index, Name, Path)` | Foundation for `outputs/<asset>/navigation.md` |
-| 🟡 5 | **Trial Balances** (`3.2.6.4 Lockport Trial Balances 2024- Feb 2026.xlsx`, 26 monthly sheets) | Account-level GL detail per month: beginning, debit, credit, ending balance | OpEx breakdown, fuel cost, distributions, AR aging |
-| 🟡 6 | **GADS Event Data TXT** (`3.6.3.9.* EVENT Lockport.TXT`, 5 years) | Standardized GADS event records | Outage cause analysis, scheduled vs forced split |
-| 🟡 7 | **GADS Daily Logs** (`3.6.3.8.* MM-DD-YYYY.xls`, ~100+ files for 2025 alone) | Per-day operational snapshots (Capacity Factor, Plant Run Time, Outages, Gross MW, etc.) | Higher-resolution version of MOR — only needed if daily granularity matters |
-| 🟠 8 | **Spare parts inventory** (`3.6.2 LEA 2024 spare parts inventory.xlsx`, 2025 version) | Equipment-level inventory | Equipment lifecycle / maintenance reserve estimates |
-| 🟠 9 | **NERC PRC-005 testing** (`3.6.12.1.2 RCP-NERC-PRC-005-ATT-A.r6_2025.xls`) | Compliance testing schedule | Compliance reporting, not modeling |
+The five sources that cover the bulk of modeling needs. Use this table as the team-shareable summary.
 
-🟢 = directly closes a renewablesinfo profile gap · 🟡 = closes a less-prominent gap or adds new value · 🟠 = compliance / inventory, low modeling relevance
+| Source (data room path) | What's in it | Gap it fills |
+|---|---|---|
+| `3.4 O&M Reports / 3.4.20 Monthly Operating Reports / <year> / monthly_report_data <year>.xls` (5 yearly files, 60 monthly sheets) | Daily ambient temp, net/gross output per CTG, gas usage, **steam delivery to host (DHTS)** — covers 2021–2025 | **Heat rate calculation, monthly fuel burn, steam delivery to host** |
+| `3.6 Other / 3.6.3 GADS / 3.6.3.7 LEA GADS Rollup_2020_2025.xlsx` | NERC GADS rollup — event hours, performance metrics, capacity factor — 2020–2025 | **Forced outage rate (EFORd), capacity factor** |
+| `3.6 Other / 3.6.1 Historical UCAP / 3.6.1.5 Lockport DMNC CC 1-3 Winter 2025.xls` + historical UCAP images | Seasonal capacity test results (DMNC / PMPC) | **NYISO ICAP capacity input** |
+| `3.2 Financial Statements / 3.2.6 Trial Balances / 3.2.6.4 Lockport Trial Balances 2024-Feb 2026.xlsx` | Monthly GL detail (84 accounts × 26 months) | **OpEx breakdown, fuel cost, distributions, A/R aging** |
+| `index-2026-04-19T01:03:48.171Z.xlsx` (data room root) | Seller's own catalog — 1,138 entries with stable doc IDs | **Master navigation map of the data room** |
+
+### Lower-priority sources (also in the room)
+
+| Source | What's in it | Use when |
+|---|---|---|
+| `3.6 Other / 3.6.3 GADS / 3.6.3.9 GADS Event Data / *.TXT` (5 years) | NERC GADS event records with cause codes | Outage cause analysis (scheduled vs forced split) |
+| `3.6 Other / 3.6.3 GADS / 3.6.3.8 2025 Daily Logs / *.xls` (100+ files) | Daily operational snapshots | Higher-resolution daily analysis (Polar Vortex, startup-event detail) |
+| `3.6 Other / 3.6.2 LEA <year> spare parts inventory.xlsx` (2024, 2025) | Equipment-level inventory | Maintenance reserve / insurance basis modeling |
+| `3.6 Other / 3.6.12.1 PRC-005 Testing program / 3.6.12.1.2 RCP-NERC-PRC-005-ATT-A.r6_2025.xls` | Compliance testing schedule | Compliance reporting only |
 
 ---
 
