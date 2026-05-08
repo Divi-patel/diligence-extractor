@@ -29,6 +29,27 @@ The five sources that cover the bulk of modeling needs. Use this table as the te
 | `3.6 Other / 3.6.2 LEA <year> spare parts inventory.xlsx` (2024, 2025) | Equipment-level inventory | Maintenance reserve / insurance basis modeling |
 | `3.6 Other / 3.6.12.1 PRC-005 Testing program / 3.6.12.1.2 RCP-NERC-PRC-005-ATT-A.r6_2025.xls` | Compliance testing schedule | Compliance reporting only |
 
+### Tabular data locked in PDFs (CEMS hourly)
+
+The data room contains **hourly CEMS** (Continuous Emissions Monitoring System) data — same data the public-data path would source from EPA AMPD API, but proprietary here. **Tabular in content; PDF in container.** Listed here for completeness; full plan at [`plans/cems_hourly_analysis.md`](./plans/cems_hourly_analysis.md).
+
+| Source | What's in it | Container | Status |
+|---|---|---|---|
+| `3.6 Other / 3.6.9 CEMS / 3.6.9.1 HOURLY EMISSION_PLANT EMISSION_2020_2025.pdf` (922 pages) | Hourly NOx + CO per HRSG (#1, #2, #3, plant), 2020–2025 (~52,560 hours) | **Native-text PDF** | Extractable now via PDF pipeline. Heat input + gross load NOT in this file. |
+| `3.6 Other / 3.6.9 CEMS / 3.6.9.3-6 Quarterly Reports` (4 PDFs) | Likely full CEMS (heat input + gross load + emissions) per quarter | **Scanned PDFs** | BLOCKED on OCR — Phase 1 of [`plans/improvements.md`](./plans/improvements.md) |
+
+**Caveat**: the user runs other CEMS / EPA-Air-Programs pipelines that may already produce structured Lockport CEMS. Before extracting from these PDFs, verify whether a structured version exists with matching proprietary provenance. See [`plans/cems_hourly_analysis.md`](./plans/cems_hourly_analysis.md) Caveat section.
+
+**Modeling-input gaps these CEMS PDFs *would* close** (assuming OCR succeeds on the quarterlies):
+
+| Gap | Closed by | Why daily MOR can't |
+|---|---|---|
+| Part-load heat-rate curve (8K Btu/kWh @ 100% vs ~10.5K @ 50%) | Hourly heat input + gross load | Daily averages collapse load distribution |
+| Real ramp rate (MW/min) | Hourly gross-load deltas | Daily resolution loses sub-day ramp |
+| Hot/cold start time (vs design 12 h placeholder) | Hourly gross-load transitions | Daily on/off binary loses startup detail |
+| Cycling count (starts/stops per year, MWh per start) | Hourly OFF→numeric transitions | Daily can't see start events |
+| Hourly emissions for permit-window analysis (Title V) | Already extractable from 3.6.9.1 | Daily emissions don't show peak-hour rates |
+
 ---
 
 ## Detailed inventory by source
