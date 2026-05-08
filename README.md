@@ -17,15 +17,25 @@ For each PDF you feed it:
 
 ```
 diligence-extractor/
-├── scripts/                  # the pipeline code
-├── docs/                     # architecture, nuances catalog, plans, findings
-│   ├── architecture.md
+├── CLAUDE.md                 # project context for Claude (read this first)
+├── scripts/
+│   ├── pdf/                  # PDF pipeline (built)
+│   ├── tabular/              # Excel/CSV pipeline (planned)
+│   └── profile/              # asset_profile.md assembler (planned)
+├── docs/
+│   ├── architecture.md       # PDF pipeline design
+│   ├── asset_profile_schema.md  # design target — what good output looks like
 │   ├── nuances.md            # 19 documented PDF failure modes
 │   ├── findings/             # per-asset experiment results
 │   └── plans/                # active + completed plans
-├── data/                     # ◾ GITIGNORED — confidential source PDFs
-├── outputs/                  # ◾ GITIGNORED — generated conversion outputs
-└── tests/                    # regression fixtures (planned)
+├── data/                     # ◾ GITIGNORED — confidential source data rooms
+└── outputs/                  # ◾ GITIGNORED — generated, per asset
+    └── <asset>/
+        ├── navigation.md     # catalog of the data room
+        ├── extraction/
+        │   ├── pdfs/         # markdown from PDF pipeline
+        │   └── tabular/      # parquet from tabular pipeline (planned)
+        └── asset_profile.md  # the deliverable
 ```
 
 ## Quick start
@@ -35,7 +45,7 @@ diligence-extractor/
 pip install -r requirements.txt
 
 # convert a single PDF or a folder
-python scripts/pipeline.py /path/to/pdfs --out outputs/<run_name>
+python scripts/pdf/pipeline.py /path/to/pdfs --out outputs/<asset>/extraction/pdfs
 ```
 
 Outputs land in `outputs/<run_name>/` with a `manifest.json` summarizing each doc's triage / routing / convert / validate result.

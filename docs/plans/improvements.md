@@ -24,7 +24,7 @@ Ten improvement items now. They're **independent**, organized by priority tier, 
 - Architecture: [../architecture.md](../architecture.md)
 - Nuances catalog: [../nuances.md](../nuances.md) (§3.11–3.19)
 - Findings folder: [../findings/](../findings/)
-- Pipeline prototype: [`scripts/`](../../scripts/)
+- Pipeline prototype: [`scripts/pdf/`](../../scripts/pdf/)
 - Findings from initial run: [../findings/lockport/pipeline-run-findings.md](../findings/lockport/pipeline-run-findings.md)
 
 ---
@@ -132,11 +132,11 @@ if tool == "ocr":
 
 ### Files to touch
 
-- `scripts/convert.py` — add `_run_ocr()`, update `_pick_tool()`, dispatch in `convert()`
-- `scripts/requirements.txt` — add `mistralai` (or chosen SDK)
-- `scripts/README.md` — env var docs, cost notes
+- `scripts/pdf/convert.py` — add `_run_ocr()`, update `_pick_tool()`, dispatch in `convert()`
+- `requirements.txt` — add `mistralai` (or chosen SDK)
+- `scripts/pdf/README.md` — env var docs, cost notes
 - `docs/architecture.md` — Part 3 tool matrix: remove "needs_ocr (skip)" and add OCR-integrated
-- (optional) `scripts/.env.example` — `MISTRAL_API_KEY=your_key_here`
+- (optional) `.env.example` — `MISTRAL_API_KEY=your_key_here`
 
 ### Acceptance criteria
 
@@ -235,7 +235,7 @@ def _inspect_cells(md_text: str) -> dict:
 
 ### Files to touch
 
-- `scripts/validate.py` — add `_inspect_cells()`, integrate into `validate()`
+- `scripts/pdf/validate.py` — add `_inspect_cells()`, integrate into `validate()`
 - `docs/architecture.md` — Part 9 validation logic: add this check
 - `docs/nuances.md` — cross-reference §3.15
 
@@ -322,10 +322,10 @@ This is a follow-on implementation; v1 can treat `mixed=true` as `scanned=true` 
 
 ### Files to touch
 
-- `scripts/triage.py` — expand `classify()` to multi-page sampling; add new fields to `TriageResult`
-- `scripts/convert.py` — optionally handle `mixed` (v1: treat as scanned)
+- `scripts/pdf/triage.py` — expand `classify()` to multi-page sampling; add new fields to `TriageResult`
+- `scripts/pdf/convert.py` — optionally handle `mixed` (v1: treat as scanned)
 - `docs/architecture.md` — Part 7 routing rules: update with mixed case
-- `scripts/README.md` — document new fields
+- `scripts/pdf/README.md` — document new fields
 
 ### Acceptance criteria
 
@@ -412,7 +412,7 @@ Fastest to implement. Won't fix the letter-inside-number corruption (that damage
 
 ### Files to touch
 
-- Create `scripts/prep.py` — new module
+- Create `scripts/pdf/prep.py` — new module
 - Update `pipeline.py` → `process_one()` to call `prep.strip_watermark()` before `convert()` if `triage.has_watermark`
 - Add `pymupdf` or `pikepdf` to `requirements.txt`
 - Update architecture doc with new Stage 0 (preprocessing) box
@@ -497,8 +497,8 @@ For vision LLMs: pass raw. They handle it.
 
 ### Files to touch
 
-- `scripts/prep.py` — add `detect_orientation_issues()` (Phase 6 doesn't strictly require rotation, but detection informs Phase 1)
-- `scripts/triage.py` — wire detection into classification
+- `scripts/pdf/prep.py` — add `detect_orientation_issues()` (Phase 6 doesn't strictly require rotation, but detection informs Phase 1)
+- `scripts/pdf/triage.py` — wire detection into classification
 - `docs/architecture.md` — Part 2 stage diagram: add orientation detection as a substep of triage
 
 ### Acceptance criteria

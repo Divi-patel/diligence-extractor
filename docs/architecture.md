@@ -1,5 +1,7 @@
 # Document-AI Pipeline — A Reference Architecture for Diligence PDFs
 
+> **Scope note (added 2026-05-08):** this document describes the **PDF dimension** only — extracting structured information from unstructured documents. The repo also has a sibling **tabular dimension** for born-structured data (Excel / CSV from the seller's data room), and a **profile dimension** that assembles outputs from both into [`asset_profile.md`](./asset_profile_schema.md) per asset. See top-level [`CLAUDE.md`](../CLAUDE.md) for the full project framing. This file remains the architecture reference for the PDF pipeline only.
+
 A reference design for converting heterogeneous PDFs (contracts, financial statements, operational reports, scanned regulatory forms) into clean Markdown + queryable tables + a manifest. Built because single-tool approaches fail silently on real workloads; see the [findings folder](./findings/) for the evidence.
 
 > **Status:** architecture validated end-to-end on 6 Lockport diligence PDFs (2026-04-22). Prototype at [`scripts/`](../scripts/). Findings at [findings/lockport/pipeline-run-findings.md](./findings/lockport/pipeline-run-findings.md). Key result: docling resolved the balance-sheet column-shatter failure mode; triage caught 3 scanned-doc silent failures before conversion.
