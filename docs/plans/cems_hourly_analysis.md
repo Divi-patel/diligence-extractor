@@ -126,7 +126,7 @@ Apply the §A-§F generic dimensions from [`../notebook_methodology.md`](../note
 
 ## What this plan is NOT
 
-- Not a heat-rate plan (that's `heat_rate_analysis.md`)
+- Not a daily heat-rate plan (that's `daily_heat_rate_analysis.md`)
 - Not a generic CEMS-extractor for any plant
 - Not a dispatch model (that's downstream of this)
 - Not a NOx/CO compliance audit (though the data could support one — different deliverable)
@@ -135,7 +135,7 @@ Apply the §A-§F generic dimensions from [`../notebook_methodology.md`](../note
 
 | Plan | Relationship |
 |---|---|
-| [`heat_rate_analysis.md`](./heat_rate_analysis.md) | Sibling notebook; if hourly heat input + gross load eventually become available, hourly heat-rate analysis can be added to *this* notebook (Stage 4) rather than reopening the heat-rate one |
+| [`daily_heat_rate_analysis.md`](./daily_heat_rate_analysis.md) | Sibling notebook (daily grain). If hourly heat input + gross load eventually become available via this CEMS plan, hourly heat-rate analysis can be added to *this* notebook (Stage 4) rather than reopening the daily one |
 | [`improvements.md`](./improvements.md) Phase 1 (OCR) | Stage 3 of this plan is BLOCKED on Phase 1 |
 | [`framework_north_star.md`](./framework_north_star.md) Phase α | This is part of the Lockport-end-to-end deliverable |
 

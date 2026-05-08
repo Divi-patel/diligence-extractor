@@ -14,7 +14,7 @@ Analytical investigations live here. **Notebook first, script far later** — se
 
 | File | Status | What it investigates | Plan |
 |---|---|---|---|
-| `heat_rate_analysis.ipynb` | Stage 1 done; Stage 2 pending conventions | Plant-monthly observed heat rate from MOR Excel 2021-2025 | [`../docs/plans/heat_rate_analysis.md`](../docs/plans/heat_rate_analysis.md) |
+| `daily_heat_rate_analysis.ipynb` | Stage 1 done (incl. operating-mode classification); Stage 2 pending convention decisions | Daily-grain heat-rate-by-operating-mode from MOR Excel 2021-2025 | [`../docs/plans/daily_heat_rate_analysis.md`](../docs/plans/daily_heat_rate_analysis.md) |
 
 ## Setup (one-time, per machine)
 
@@ -27,7 +27,7 @@ nbstripout --install   # strips outputs from notebooks at git commit
 
 ```bash
 cd ~/code/personal/diligence-extractor
-jupyter notebook notebooks/heat_rate_analysis.ipynb
+jupyter notebook notebooks/daily_heat_rate_analysis.ipynb
 ```
 
 Or in VS Code: open the notebook directly.

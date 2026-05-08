@@ -1,8 +1,9 @@
-# Plan: Heat-Rate Analysis from MOR Excel — first notebook
+# Plan: Daily Heat-Rate Analysis from MOR Excel — first notebook
 
-**Status**: planning (notebook not yet started)
+**Status**: Stage 1 (data exploration) committed; Stage 2 pending convention decisions
 **Created**: 2026-05-08
 **Last updated**: 2026-05-08
+**Grain**: daily (the MOR Excel data grain). A future hourly version will live in [`cems_hourly_analysis.md`](./cems_hourly_analysis.md).
 **Type**: analytical investigation — notebook-driven, NOT script work
 
 ## Context
@@ -28,7 +29,7 @@ This applies to every future analysis (EFORd, capacity, steam delivery, OpEx bre
 diligence-extractor/
 ├── notebooks/                          ← NEW folder at repo root
 │   ├── .gitignore                      (ignore checkpoints + cached data)
-│   └── heat_rate_analysis.ipynb        (this analysis lives here)
+│   └── daily_heat_rate_analysis.ipynb  (this analysis lives here)
 └── ...
 ```
 

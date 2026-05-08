@@ -97,7 +97,7 @@ diligence-extractor/
 ├── notebooks/
 │   ├── README.md                       # what this folder is, conventions
 │   ├── .gitignore                      # ignore checkpoints + cached data
-│   ├── heat_rate_analysis.ipynb        # one analysis per notebook
+│   ├── daily_heat_rate_analysis.ipynb  # one analysis per notebook (grain in the name)
 │   ├── eford_analysis.ipynb            # next analysis (planned)
 │   └── ...
 ```
@@ -164,7 +164,7 @@ These come up enough to warrant calling out:
 
 Every analytical plan in [`docs/plans/`](./plans/) follows this methodology. Examples:
 
-- [`heat_rate_analysis.md`](./plans/heat_rate_analysis.md) — first notebook (template for the rest)
+- [`daily_heat_rate_analysis.md`](./plans/daily_heat_rate_analysis.md) — first notebook (template for the rest); naming convention puts data grain (`daily_`) in the filename
 - *(future)* `eford_analysis.md` — second notebook, will reuse §A–§F + EFORd-specific Q's
 - *(future)* `capacity_analysis.md`, `steam_delivery_analysis.md`, `opex_breakdown_analysis.md`, etc.
 

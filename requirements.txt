@@ -1,3 +1,11 @@
 markitdown[all]>=0.1.5
 docling>=2.90.0
 pdfplumber>=0.11.9
+
+# Notebooks / MOR Excel (.xls) — daily_heat_rate_analysis.ipynb + future notebooks
+pandas>=2.2,<4
+matplotlib>=3.8
+openpyxl>=3.1
+xlrd>=2.0.1
+ipykernel
+nbconvert
