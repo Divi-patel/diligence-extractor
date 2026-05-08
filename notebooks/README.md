@@ -14,7 +14,7 @@ Analytical investigations live here. **Notebook first, script far later** — se
 
 | File | Status | What it investigates | Plan |
 |---|---|---|---|
-| `daily_heat_rate_analysis.ipynb` | Stage 1 done (incl. operating-mode classification); Stage 2 pending convention decisions | Daily-grain heat-rate-by-operating-mode from MOR Excel 2021-2025 | [`../docs/plans/daily_heat_rate_analysis.md`](../docs/plans/daily_heat_rate_analysis.md) |
+| `daily_heat_rate_analysis.ipynb` | **Stage 1 + Stage 2 done.** First numerical deliverable for asset_profile.md §8 generated. | Daily-grain heat-rate-by-operating-mode from MOR Excel 2021-2025 | [`../docs/plans/daily_heat_rate_analysis.md`](../docs/plans/daily_heat_rate_analysis.md) |
 
 ## Setup (one-time, per machine)
 

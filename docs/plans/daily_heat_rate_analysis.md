@@ -1,9 +1,23 @@
 # Plan: Daily Heat-Rate Analysis from MOR Excel — first notebook
 
-**Status**: Stage 1 (data exploration) committed; Stage 2 pending convention decisions
+**Status**: Stage 1 + Stage 2 done. First numerical deliverable for `asset_profile.md` §8 generated.
 **Created**: 2026-05-08
 **Last updated**: 2026-05-08
 **Grain**: daily (the MOR Excel data grain). A future hourly version will live in [`cems_hourly_analysis.md`](./cems_hourly_analysis.md).
+
+## Headline numbers (Stage 2 output, 2026-05-08)
+
+| Mode | Operating days | Volume-weighted heat rate (Btu/kWh) | Median daily heat rate | Share of active days |
+|---|---:|---:|---:|---:|
+| **3×CC (full)** | 189 | **8,901** | 8,989 | 64.9% |
+| **2×CC** | 76 | **9,598** | 9,611 | 26.1% |
+| **1×CC** | 26 | **10,424** | 10,290 | 8.9% |
+
+Cross-check vs renewablesinfo public-data placeholder (eGRID 2023, 9,228 Btu/kWh): our 2023-only volume-weighted HR is **9,293 Btu/kWh** — within 1% of the public placeholder, validating the parser, mode classifier, and convention.
+
+Cold-start gas cost (separately reported, NOT in operating heat rate): 88,785 MMBtu over 5 years across 35 cold starts; ~2,700 MMBtu per cold start ahead of 2×CC or 3×CC; ~$5,400 per start at $2/MMBtu.
+
+Provenance: notebook at `notebooks/daily_heat_rate_analysis.ipynb`, Stage 2 cells.
 **Type**: analytical investigation — notebook-driven, NOT script work
 
 ## Context
