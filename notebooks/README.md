@@ -30,7 +30,24 @@ cd ~/code/personal/diligence-extractor
 jupyter notebook notebooks/daily_heat_rate_analysis.ipynb
 ```
 
-Or in VS Code: open the notebook directly.
+Or in VS Code / Positron: open the notebook directly.
+
+## Sharing — render to a self-contained HTML
+
+The canonical command for producing a shareable, single-file HTML version of any notebook (with all plots embedded). Runs all cells fresh during render so outputs reflect the current state of the data.
+
+```bash
+cd ~/code/personal/diligence-extractor
+python3 -m jupyter nbconvert \
+  --to html --execute \
+  --output-dir outputs/<asset>/reports/ \
+  --output <notebook>.html \
+  notebooks/<notebook>.ipynb
+```
+
+Output is self-contained (no external CSS/JS); recipient needs only a browser. `outputs/` is gitignored — share the HTML directly via email/Slack/upload.
+
+**Don't use Quarto for this workflow.** Quarto is great for `.qmd` source files; for sharing existing Jupyter notebooks, `nbconvert` is simpler and more predictable.
 
 ## When does a notebook graduate to a script?
 
