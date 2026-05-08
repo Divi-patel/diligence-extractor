@@ -6,6 +6,12 @@ Sister module to [`../pdf/`](../pdf/). Handles the **born-structured** dimension
 
 **Not yet implemented.** Folder placeholder — module shape and scope live in [`../../docs/architecture.md`](../../docs/architecture.md) and [`../../docs/asset_profile_schema.md`](../../docs/asset_profile_schema.md).
 
+## Source inventory done — read this first
+
+Before designing this module, read [`../../docs/tabular_data_inventory.md`](../../docs/tabular_data_inventory.md). The Lockport data room has been catalogued (760+ Excel files): high-value sources identified (MOR Excel, GADS Rollup, DMNC, Trial Balances, Index), modeling-input gaps from the renewablesinfo profile mapped to specific files, and Python recipes provided for the highest-leverage computations.
+
+The inventory tells you **what to build first**: index file → navigation.md, then MOR ingestor (heat rate), then GADS Rollup ingestor (EFORd), then DMNC, then Trial Balances. Daily logs and spare parts are deferrable.
+
 ## What it should do
 
 For each Excel / CSV file in `data/<asset>/`:

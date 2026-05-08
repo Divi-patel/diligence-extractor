@@ -131,6 +131,7 @@ diligence-extractor/
 - ⏸ **Profile assembler (`scripts/profile/`)** — not started. Folder + README placeholder only.
 - 📋 **Improvements roadmap** — 10 prioritized phases in [`docs/plans/improvements.md`](./docs/plans/improvements.md). Recommended P0 triple: OCR + data-integrity validator + triage robustness (~3-4 hours).
 - 📋 **Asset profile schema** — drafted at [`docs/asset_profile_schema.md`](./docs/asset_profile_schema.md). v0; will iterate after the first Lockport profile is generated.
+- 📋 **Tabular data inventory** — catalogued at [`docs/tabular_data_inventory.md`](./docs/tabular_data_inventory.md). Maps the 760+ Excel/CSV files in the Lockport data room to specific modeling inputs (heat rate, EFORd, DMNC capacity, GL-level OpEx) and shows which renewablesinfo §11 gaps each closes. Recipes included for direct computation before `scripts/tabular/` exists.
 
 ## What's next when you (or future-Claude) jump in
 
@@ -138,7 +139,7 @@ Three paths, depending on what the user asks for:
 
 1. **"Let's do the OCR for scanned docs"** → execute Phase 1 of [`docs/plans/improvements.md`](./docs/plans/improvements.md). Adds a vision-LLM OCR backend (Mistral OCR recommended) so the DMRs and signed contracts can be converted, not just flagged.
 
-2. **"Let's start the tabular module"** → first inventory `*.xlsx / *.csv` in `data/lockport/` to understand the shape of the work; then design `scripts/tabular/triage.py` analogous to the PDF triage. Output goes into `outputs/lockport/extraction/tabular/`.
+2. **"Let's start the tabular module"** → the inventory is already done at [`docs/tabular_data_inventory.md`](./docs/tabular_data_inventory.md). Next step: design `scripts/tabular/triage.py` (analogous to the PDF triage but for Excel) plus per-source ingestors for the highest-priority files (MOR Excel → heat rate, GADS Rollup → EFORd, DMNC → capacity). Output goes into `outputs/lockport/extraction/tabular/`.
 
 3. **"Let's draft the first Lockport asset_profile.md"** → start a `scripts/profile/` module that reads `outputs/lockport/extraction/pdfs/` and produces a section-by-section asset_profile against [`docs/asset_profile_schema.md`](./docs/asset_profile_schema.md). The schema is the design target; iterate it once we know what's hard.
 

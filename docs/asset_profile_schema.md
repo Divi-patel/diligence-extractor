@@ -2,6 +2,8 @@
 
 The **single per-asset deliverable** that summarizes everything the diligence data room says about one energy asset, in a form a reviewer can read end-to-end and trace every claim back to its source. Lives at `outputs/<asset>/asset_profile.md`. Both the [`pdf/`](../scripts/pdf/) and [`tabular/`](../scripts/tabular/) pipelines feed into this; [`profile/`](../scripts/profile/) assembles it.
 
+> **Companion doc:** [`tabular_data_inventory.md`](./tabular_data_inventory.md) catalogues every Excel/CSV in the Lockport data room and maps them to specific modeling-input gaps. Read it before tackling §3 (Financial), §4 (Operational), or §8 (Modeling Inputs) of the profile.
+
 ## Inspiration vs scope
 
 Modeled after the public-data plant profile at `~/code/personal/renewablesinfo_org/docs/extra/data_samples/plant_54041_lockport_equipment_profile.md` (excellent reference for *what a complete asset profile looks like*), but **proprietary-diligence-data driven, not public-data-driven**:
