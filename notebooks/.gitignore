@@ -2,3 +2,6 @@
 *.cache.parquet
 *.tmp.csv
 *.png
+
+/.quarto/
+**/*.quarto_ipynb

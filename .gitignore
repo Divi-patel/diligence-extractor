@@ -39,3 +39,12 @@ Thumbs.db
 *.tmp
 *.swp
 *.swo
+
+# Rendered notebook outputs — should ONLY exist in outputs/<asset>/reports/
+# Never at the repo root or inside notebooks/ (those are stray artifacts from
+# render commands that didn't use --output-dir correctly)
+/*.html
+/notebooks/*.html
+/notebooks/*_files/
+.quarto/
+*.quarto_ipynb
