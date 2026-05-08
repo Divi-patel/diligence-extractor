@@ -5,6 +5,20 @@
 **Last updated**: 2026-05-08
 **Audience**: future-self, deal team, anyone joining this work cold
 
+## Three principles to internalize
+
+Read these before the rest of the document. They're decisions made deliberately, and most "build the platform" projects in this space fail by ignoring them.
+
+1. **The framework falls out of doing 2-3 deals end-to-end, not before.** Building the abstraction first leads to the wrong abstraction. Build Lockport's `asset_profile.md`, then Deal #2's, then refactor what's common. Anything else produces a platform with no users.
+
+2. **The three real sub-problems aren't novel — but no off-the-shelf tool solves them well for energy-finance.** Domain-aware extraction, entity resolution under heterogeneity, and evidence-traceable querying are well-studied problems. Generic LLM/RAG stacks get 80% of the way. The last 20% — encoding GADS event codes, linking `LEA1↔LECC1↔Plant 54041`, surfacing per-claim provenance — is what makes this useful for diligence specifically. That's the defensible niche.
+
+3. **Resist the Q&A chatbot urge until at least Phase γ.** Every demo wants chat. But static `asset_profile.md` per asset is the deliverable the deal team can use today, and most LLM projects die between "demo works" and "team actually uses it." Don't build the chat layer until you have 2 deals' worth of evidence about what users actually ask.
+
+The rest of this document elaborates on each.
+
+---
+
 ## The vision in one paragraph
 
 A repeatable framework that takes any complex diligence dataset — mixed PDFs and Excel with deal-specific taxonomies, technical jargon, regulatory tags, and a lot of irrelevant noise — and produces an investigatable, queryable representation that lets a deal team answer real diligence questions ("Is this asset's heat-rate claim consistent with operating data?", "What contractual obligations are most at risk?", "What does the seller not want us to see?") with evidence-traceable answers. The Lockport data room is the first experiment; the goal is a workflow that scales to Deal #2, Deal #3, …, where each new deal adds days of work, not months.
