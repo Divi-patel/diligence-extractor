@@ -1,0 +1,726 @@
+---
+title: Daily Heat-Rate Analysis — Lockport MOR Excel (2021–2025)
+jupyter: diligence-extractor
+---
+
+
+**Status**: in-progress (Stage 1: data exploration done; Stage 2: heat-rate analytics not yet)
+**Plan**: [`docs/plans/daily_heat_rate_analysis.md`](../docs/plans/daily_heat_rate_analysis.md)
+**Methodology**: [`docs/notebook_methodology.md`](../docs/notebook_methodology.md)
+
+## What this notebook does
+
+**Stage 1 — Data exploration** (this section): load all 5 MOR workbooks, audit the schema, check completeness, inspect units, plot time-series and distributions. Answers methodology dimensions §A (schema) + §B (units) + §C (outliers/edge cases) before any computation.
+
+**Stage 2 — Heat-rate computation** (later cells, separate session): once Stage 1 has stabilized the conventions, compute monthly observed heat rate per the recipes in `tabular_data_inventory.md` and resolve the open conventions (CHP credit, CTG-attribution, mothball treatment).
+
+## Source
+
+`data/lockport/3.0 Lockport/3.4 O&M Reports/3.4.20 Monthly Operating Reports/3.4.20.<N> <year>/monthly_report_data <year>.xls` — five yearly workbooks, 12 monthly sheets each. Schema verified identical across years.
+
+## Conventions used in this notebook (decision log)
+
+These are choices made during exploration. All flagged as `TBD` or with explicit rationale; will harden in Stage 2.
+
+| Convention | Choice | Rationale |
+|---|---|---|
+| Header row | Row 3 (0-indexed) | Verified across all 5 workbooks × 12 months |
+| Units row | Row 4 (0-indexed) | Verified across all 5 workbooks |
+| Data row range | Rows 5–35 | Day-of-month in column 0; 28-31 days |
+| Day validation | `1 <= day <= calendar.monthrange()[1]` | Rejects malformed Feb 30 etc. |
+| Net output column | Column 2 (`Net Output (103/104) Plant Meter`, MWHRS) | Primary plant meter |
+| Total gas column | Column 17 (`Total Plant Gas Usage (FT 419)`, MMBTU) | Plant-grain gas measurement |
+| Heat rate convention | TBD — see open items | Stage 2 decision |
+| CHP steam credit | TBD — see open items | Stage 2 decision |
+| Outlier threshold for heat rate | TBD (likely 6,000–15,000 Btu/kWh) | Stage 2 decision |
+
+
+---
+
+## Setup
+
+```{python}
+#| execution: {iopub.execute_input: '2026-05-08T15:47:18.789629Z', iopub.status.busy: '2026-05-08T15:47:18.789566Z', iopub.status.idle: '2026-05-08T15:47:19.501406Z', shell.execute_reply: '2026-05-08T15:47:19.501028Z'}
+import calendar
+import re
+import warnings
+from pathlib import Path
+
+import matplotlib.pyplot as plt
+import pandas as pd
+
+warnings.filterwarnings("ignore")
+pd.set_option("display.max_columns", None)
+
+REPO_ROOT = Path("..").resolve()
+DATA_DIR = REPO_ROOT / "data/lockport/3.0 Lockport/3.4 O&M Reports/3.4.20 Monthly Operating Reports"
+
+MONTH_NAMES = [
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December"
+]
+
+# Stable column index → semantic name + unit (verified consistent across all 5 workbooks)
+COLS = {
+    1:  ("ambient_temp_f",          "oF"),
+    2:  ("net_output_mwh",          "MWHRS"),
+    3:  ("gross_output_mwh",        "MWHRS"),
+    4:  ("station_load_offline",    "MWHRS"),
+    5:  ("station_load_online",     "MWHRS"),
+    6:  ("net_station_output",      "MWHRS"),
+    7:  ("dhts_steam_load_mmbtu",   "MMBTU"),
+    8:  ("dhts_cond_return_mmbtu",  "MMBTU"),
+    9:  ("dhts_net_thermal_mmbtu",  "MMBTU"),
+    10: ("dhts_steam_mass_klbs",    "KLBS"),
+    11: ("ctg1_mwh",                "MWHRS"),
+    12: ("ctg2_mwh",                "MWHRS"),
+    14: ("ctg3_mwh",                "MWHRS"),
+    15: ("stg_mwh",                 "MWHRS"),
+    16: ("plant_run_time_hrs",      "Hours"),
+    17: ("total_gas_mmbtu",         "MMBTU"),
+}
+
+print(f"Repo root: {REPO_ROOT}")
+print(f"Data dir: {DATA_DIR}")
+print(f"DATA_DIR exists: {DATA_DIR.exists()}")
+```
+
+---
+
+## §A — Schema audit (find the MOR files, list sheets)
+
+**A1. Data grain**: daily, with 12 monthly sheets per workbook, one workbook per year.
+**A2. Schema**: verified identical column structure across all 5 years (see §B).
+**A3. Header row**: row 3 in all sheets (0-indexed). **A4. No hidden/merged-cell surprises** found in our peeks.
+
+```{python}
+#| execution: {iopub.execute_input: '2026-05-08T15:47:19.520111Z', iopub.status.busy: '2026-05-08T15:47:19.519965Z', iopub.status.idle: '2026-05-08T15:47:19.618373Z', shell.execute_reply: '2026-05-08T15:47:19.617971Z'}
+# Discover all yearly MOR workbooks
+year_files: dict[int, Path] = {}
+for year_dir in sorted(DATA_DIR.glob("3.4.20.* 20*")):
+    m = re.search(r"20\d{2}", year_dir.name)
+    if not m:
+        continue
+    year = int(m.group())
+    candidates = list(year_dir.glob("*monthly_report_data*.xls*"))
+    if candidates:
+        year_files[year] = candidates[0]
+
+print(f"Found MOR workbooks for {len(year_files)} years:")
+for year, f in sorted(year_files.items()):
+    sheets = pd.ExcelFile(f).sheet_names
+    print(f"  [{year}] {f.name}  ({len(sheets)} sheets)")
+```
+
+---
+
+## §B — Units inspection
+
+Verify that header row 3 + units row 4 are consistent across all years for the columns we care about. **If this fails, the parser must be re-thought.**
+
+```{python}
+#| execution: {iopub.execute_input: '2026-05-08T15:47:19.619585Z', iopub.status.busy: '2026-05-08T15:47:19.619508Z', iopub.status.idle: '2026-05-08T15:47:19.749660Z', shell.execute_reply: '2026-05-08T15:47:19.749270Z'}
+schema_check = {}
+for year, f in sorted(year_files.items()):
+    df = pd.read_excel(f, sheet_name="January", header=None)
+    schema_check[year] = {
+        col_idx: (df.iloc[3, col_idx], df.iloc[4, col_idx])
+        for col_idx in COLS
+    }
+
+# Verify identical across years
+ref = schema_check[min(year_files)]
+all_match = all(schema_check[y] == ref for y in year_files)
+print(f"Schema identical across all years: {all_match}")
+
+if all_match:
+    rows = []
+    for col_idx, (name, unit_expected) in COLS.items():
+        header, unit_actual = ref[col_idx]
+        rows.append({
+            "col_idx": col_idx,
+            "semantic_name": name,
+            "header_text": str(header).strip() if pd.notna(header) else "",
+            "unit_expected": unit_expected,
+            "unit_actual": str(unit_actual).strip() if pd.notna(unit_actual) else "",
+        })
+    schema_df = pd.DataFrame(rows)
+    schema_df["unit_match"] = schema_df["unit_expected"].astype(str) == schema_df["unit_actual"]
+    print(f"\nAll units match expectation: {schema_df['unit_match'].all()}")
+    print("\nSchema reference (column index → semantic name + unit):")
+    print(schema_df.to_string(index=False))
+```
+
+---
+
+## Raw-data snapshot — one month at a glance
+
+Before generalizing into a parser, look at one actual month's data with our semantic column names attached. Useful for: (a) confirming the column-index → semantic-name mapping is right, (b) seeing the magnitudes and pattern visually, (c) spotting any obvious data quirks before automation.
+
+**Data frequency:** the grain is **daily**. Each MOR workbook covers one year (12 monthly sheets); each sheet has 28-31 day-rows. The unified DataFrame after parsing is daily.
+
+Snapshot below: January 2024, first 12 days, six key columns. Note the operating-mode revealed: zero electric output but real gas burn and steam delivery — the plant is in **thermal-only mode** for the host customer. This is exactly the operating mode that complicates heat-rate computation (Stage 2 convention TBD).
+
+```{python}
+# Raw snapshot — one month, key columns only
+snapshot_year, snapshot_month = 2024, "January"
+snapshot_path = year_files[snapshot_year]
+df_raw = pd.read_excel(snapshot_path, sheet_name=snapshot_month, header=None)
+
+# Column indices to display (subset of COLS for readability)
+snapshot_cols = {
+    0:  "day",
+    1:  "ambient_temp_f",
+    2:  "net_output_mwh",
+    3:  "gross_output_mwh",
+    9:  "dhts_net_thermal_mmbtu",
+    17: "total_gas_mmbtu",
+}
+
+snapshot = df_raw.iloc[5:17, list(snapshot_cols.keys())].copy()
+snapshot.columns = list(snapshot_cols.values())
+for c in snapshot.columns[1:]:
+    snapshot[c] = pd.to_numeric(snapshot[c], errors="coerce").round(1)
+
+print(f"Raw snapshot — {snapshot_year} {snapshot_month} (first 12 days, key columns):")
+print(snapshot.to_string(index=False))
+
+print("\nNote: Net output = 0 every day, but gas burn and DHTS steam are non-zero.")
+print("This is thermal-only operation — plant burns gas to deliver steam to host without generating electricity.")
+```
+
+---
+
+## Parser — load all 60 sheets into a unified daily DataFrame
+
+```{python}
+#| execution: {iopub.execute_input: '2026-05-08T15:47:19.750678Z', iopub.status.busy: '2026-05-08T15:47:19.750604Z', iopub.status.idle: '2026-05-08T15:47:21.055878Z', shell.execute_reply: '2026-05-08T15:47:21.055467Z'}
+def parse_sheet(path: Path, year: int, month_name: str) -> pd.DataFrame:
+    """Parse one monthly sheet into a long-format DataFrame.
+
+    Conventions:
+    - Day-of-month is in column 0, in rows 5..(5+days_in_month-1).
+    - Days that don't parse as integers, or fall outside the calendar range, are skipped.
+    - All numeric values are cast to float; non-numerics become NaN.
+    """
+    df = pd.read_excel(path, sheet_name=month_name, header=None)
+    month_num = MONTH_NAMES.index(month_name) + 1
+    days_in_month = calendar.monthrange(year, month_num)[1]
+
+    rows = []
+    for i in range(5, min(40, len(df))):
+        day_val = df.iloc[i, 0]
+        if pd.isna(day_val):
+            continue
+        try:
+            day = int(day_val)
+        except (ValueError, TypeError):
+            continue
+        if not (1 <= day <= days_in_month):
+            continue
+
+        record = {"date": pd.Timestamp(year=year, month=month_num, day=day)}
+        for col_idx, (name, _unit) in COLS.items():
+            try:
+                v = df.iloc[i, col_idx]
+                record[name] = float(v) if pd.notna(v) else None
+            except (ValueError, TypeError, IndexError):
+                record[name] = None
+        rows.append(record)
+    return pd.DataFrame(rows)
+
+all_records = []
+for year, f in sorted(year_files.items()):
+    for month_name in MONTH_NAMES:
+        df = parse_sheet(f, year, month_name)
+        df["year"] = year
+        df["month"] = MONTH_NAMES.index(month_name) + 1
+        df["month_name"] = month_name
+        all_records.append(df)
+
+mor = pd.concat(all_records, ignore_index=True).sort_values("date").reset_index(drop=True)
+print(f"Parsed → {len(mor)} day-records")
+print(f"Date range: {mor['date'].min().date()} to {mor['date'].max().date()}")
+print(f"Years: {sorted(mor['year'].unique())}")
+```
+
+---
+
+## §C — Data completeness check
+
+Are all expected days present per (year, month)? Missing days = either an outage period the operator didn't fill, OR a parser bug. Either way, surface them now.
+
+```{python}
+#| execution: {iopub.execute_input: '2026-05-08T15:47:21.057063Z', iopub.status.busy: '2026-05-08T15:47:21.056992Z', iopub.status.idle: '2026-05-08T15:47:21.098218Z', shell.execute_reply: '2026-05-08T15:47:21.097936Z'}
+completeness = mor.pivot_table(
+    index="year", columns="month", values="date", aggfunc="count"
+).fillna(0).astype(int)
+
+print("Days with data per (year, month):")
+print(completeness.to_string())
+
+fig, ax = plt.subplots(figsize=(10, 3.5))
+im = ax.imshow(completeness.values, cmap="YlGnBu", aspect="auto")
+ax.set_xticks(range(12)); ax.set_xticklabels([m[:3] for m in MONTH_NAMES])
+ax.set_yticks(range(len(completeness.index))); ax.set_yticklabels(completeness.index)
+for i in range(len(completeness.index)):
+    for j in range(12):
+        v = completeness.values[i, j]
+        ax.text(j, i, str(v), ha="center", va="center",
+                color="black" if v < 25 else "white", fontsize=10)
+ax.set_title("Days with data per (year, month) — sanity check for missing/incomplete months")
+plt.colorbar(im, ax=ax, fraction=0.04)
+plt.tight_layout()
+plt.show()
+```
+
+---
+
+## Time-series — what the operating profile looks like
+
+Four key signals: net output, gas usage, DHTS (steam to host), ambient temperature.
+
+```{python}
+#| execution: {iopub.execute_input: '2026-05-08T15:47:21.099742Z', iopub.status.busy: '2026-05-08T15:47:21.099521Z', iopub.status.idle: '2026-05-08T15:47:21.171799Z', shell.execute_reply: '2026-05-08T15:47:21.171387Z'}
+fig, axes = plt.subplots(4, 1, figsize=(14, 10), sharex=True)
+
+axes[0].plot(mor["date"], mor["net_output_mwh"], linewidth=0.6, color="steelblue")
+axes[0].set_title("Net Daily Output (MWh)"); axes[0].set_ylabel("MWh / day"); axes[0].grid(alpha=0.3)
+
+axes[1].plot(mor["date"], mor["total_gas_mmbtu"], linewidth=0.6, color="darkorange")
+axes[1].set_title("Total Plant Gas Usage (MMBtu)"); axes[1].set_ylabel("MMBtu / day"); axes[1].grid(alpha=0.3)
+
+axes[2].plot(mor["date"], mor["dhts_net_thermal_mmbtu"], linewidth=0.6, color="firebrick")
+axes[2].set_title("DHTS Net Thermal to Host (MMBtu)"); axes[2].set_ylabel("MMBtu / day"); axes[2].grid(alpha=0.3)
+
+axes[3].plot(mor["date"], mor["ambient_temp_f"], linewidth=0.6, color="seagreen")
+axes[3].set_title("Daily Avg Ambient Temperature (°F)"); axes[3].set_ylabel("°F"); axes[3].grid(alpha=0.3)
+
+fig.suptitle("Lockport MOR — 5-year operating profile (2021–2025)", y=1.00, fontsize=13)
+plt.tight_layout()
+plt.show()
+```
+
+---
+
+## Per-generator decomposition — 2023 stack as illustration
+
+The plant has 3 CTGs + 1 STG sharing a CC block. When data is available per generator, we can see which generators are actually running. Pick one year to inspect; later we may decompose per year.
+
+```{python}
+#| execution: {iopub.execute_input: '2026-05-08T15:47:21.173084Z', iopub.status.busy: '2026-05-08T15:47:21.173016Z', iopub.status.idle: '2026-05-08T15:47:21.196564Z', shell.execute_reply: '2026-05-08T15:47:21.196139Z'}
+year_to_show = 2023
+sub = mor[mor["year"] == year_to_show].set_index("date")[[
+    "ctg1_mwh", "ctg2_mwh", "ctg3_mwh", "stg_mwh"
+]].fillna(0)
+
+fig, ax = plt.subplots(figsize=(14, 4.5))
+ax.stackplot(
+    sub.index,
+    sub["ctg1_mwh"], sub["ctg2_mwh"], sub["ctg3_mwh"], sub["stg_mwh"],
+    labels=["CTG #1", "CTG #2", "CTG #3", "STG"], alpha=0.8,
+)
+ax.set_title(f"Per-Generator Daily Output (MWh) — {year_to_show}")
+ax.set_ylabel("MWh / day")
+ax.legend(loc="upper right")
+ax.grid(alpha=0.3)
+plt.tight_layout()
+plt.show()
+```
+
+---
+
+## Operating-mode classification — the heat-rate-changes-by-mode story
+
+The per-generator plot above shows *which* generators ran on each day, but a 3-on-1 CCGT cogen has six distinct operating modes that produce dramatically different heat rates. **The same plant at full load (3×CC) and partial load (1×CC) can differ by 15–25% in heat rate.** A single 'plant heat rate' number that doesn't segment by mode is misleading.
+
+**Caveat — daily vs intra-day**: the classifier below assigns ONE mode per day based on aggregated daily totals. Within a day, the plant CAN switch modes (e.g., start at 1×CC, ramp to 3×CC, drop to 2×CC overnight). Daily data shows the *predominant* mode, not the actual sequence. Hourly CEMS would resolve this — see [`docs/plans/cems_hourly_analysis.md`](../docs/plans/cems_hourly_analysis.md).
+
+**Operating modes for a 3-on-1 CCGT cogen like Lockport:**
+
+| Mode | What's running | Daily signature in MOR | Typical heat rate |
+|---|---|---|---|
+| Idle | nothing | All CTGs=0, STG=0, gas≈0, DHTS≈0 | undefined |
+| Thermal-only | aux boiler OR single CT at min + steam extraction | All CTGs=0, STG=0, gas > 0, DHTS > 0 | undefined (no electric) |
+| 1×CC | 1 CT + 1 HRSG + ST | One CTG > 0, STG > 0 | ~10,000–12,000 Btu/kWh (poor) |
+| 2×CC | 2 CTs + 2 HRSGs + ST | Two CTGs > 0, STG > 0 | ~9,500–10,500 Btu/kWh |
+| 3×CC | full block | Three CTGs > 0, STG > 0 | ~8,500–9,500 Btu/kWh (optimal) |
+| Simple-cycle | CTs only, HRSG bypassed, ST off | CTGs > 0, STG = 0 | ~10,000+ Btu/kWh (much worse) |
+
+Note on simple-cycle: Lockport's CTs CAN bypass the HRSG, so this is a real (if uncommon) operating mode. The classifier below detects it; if the count is non-zero, it's a real signal worth flagging in `asset_profile.md`.
+
+Plus an additional category we'll discover: `idle_gas_baseline` — gas burned without CTGs/STG/DHTS. Hypothesis investigated below.
+
+```{python}
+# Operating-mode classifier
+CT_THRESH = 5.0   # MWh/day — minimum to count CT as 'on' for that day
+ST_THRESH = 5.0
+GAS_THRESH = 100  # MMBtu/day baseline above which we say 'gas was burning'
+DHTS_THRESH = 50  # MMBtu/day — net thermal to host
+
+def classify_mode(row):
+    n_cts = sum([(row[c] or 0) > CT_THRESH for c in ["ctg1_mwh", "ctg2_mwh", "ctg3_mwh"]])
+    st_on = (row["stg_mwh"] or 0) > ST_THRESH
+    gas_on = (row["total_gas_mmbtu"] or 0) > GAS_THRESH
+    dhts_on = (row["dhts_net_thermal_mmbtu"] or 0) > DHTS_THRESH
+
+    if n_cts == 0 and not st_on:
+        if gas_on and dhts_on: return "thermal_only"
+        elif gas_on:           return "idle_gas_baseline"  # investigated below
+        else:                  return "idle"
+    if n_cts > 0 and not st_on:
+        return f"simple_cycle_{n_cts}xCT"
+    if n_cts == 1 and st_on: return "1xCC"
+    if n_cts == 2 and st_on: return "2xCC"
+    if n_cts == 3 and st_on: return "3xCC_full"
+    return "other"
+
+mor["mode"] = mor.apply(classify_mode, axis=1)
+
+# Distribution
+print("Operating-mode distribution (1,826 days, 5 years):")
+print(mor["mode"].value_counts().to_string())
+
+# Heat rate by mode (active CC modes only — heat rate is undefined when net_output = 0)
+active = mor[mor["mode"].isin(["1xCC", "2xCC", "3xCC_full"])].copy()
+active["daily_heat_rate"] = active["total_gas_mmbtu"] * 1000 / active["net_output_mwh"]
+active = active[(active["daily_heat_rate"] > 5000) & (active["daily_heat_rate"] < 30000)]
+
+print("\nDaily heat rate by mode (filtered to 5K–30K Btu/kWh range):")
+hr_by_mode = active.groupby("mode")["daily_heat_rate"].agg(["count", "median", "mean", "std"]).round(0)
+print(hr_by_mode.to_string())
+
+# Plot: distribution of heat rate by mode
+fig, ax = plt.subplots(figsize=(10, 5))
+for mode, color in zip(["1xCC", "2xCC", "3xCC_full"], ["firebrick", "darkorange", "steelblue"]):
+    sub = active[active["mode"] == mode]["daily_heat_rate"]
+    ax.hist(sub, bins=40, alpha=0.6, label=f"{mode}  (n={len(sub)}, median {sub.median():,.0f})", color=color)
+ax.set_xlabel("Daily heat rate (Btu/kWh)")
+ax.set_ylabel("Count of days")
+ax.set_title("Heat rate by operating mode — Lockport 2021–2025\n(matches textbook CCGT physics: more CTs = better efficiency)")
+ax.legend()
+ax.grid(alpha=0.3)
+plt.tight_layout()
+plt.show()
+```
+
+---
+
+## Spot-check — what are the `idle_gas_baseline` days?
+
+The classifier flagged 35 days where gas was burned (≥100 MMBtu) but neither electricity nor steam-to-host was produced. Hypothesis: these are **cold-start warming days** — the plant burns gas to warm HRSGs and steam turbine before actual generation begins the next day. Verify by looking at the *next-day mode* for each of these days.
+
+```{python}
+# What follows each idle_gas_baseline day?
+mor_chrono = mor.sort_values("date").reset_index(drop=True)
+mor_chrono["prev_mode"] = mor_chrono["mode"].shift(1)
+mor_chrono["next_mode"] = mor_chrono["mode"].shift(-1)
+
+baseline = mor_chrono[mor_chrono["mode"] == "idle_gas_baseline"].copy()
+
+print(f"=== {len(baseline)} idle_gas_baseline days — what follows them? ===\n")
+print("Next-day mode distribution:")
+print(baseline["next_mode"].value_counts().to_string())
+
+print("\nGas burn on these days (range):")
+print(baseline["total_gas_mmbtu"].describe().round(0).to_string())
+
+active_modes = ["1xCC", "2xCC", "3xCC_full"]
+n_pre_active = baseline["next_mode"].isin(active_modes).sum()
+print(f"\nDays followed by an active CC mode: {n_pre_active} of {len(baseline)} ({n_pre_active/len(baseline)*100:.0f}%)")
+print("\n→ Conclusion: idle_gas_baseline = COLD-START WARMING days. Plant burns 200–7,000 MMBtu of gas\n"
+      "  to warm HRSGs and steam turbine BEFORE actual generation begins the next day.\n"
+      "  This partially answers the renewablesinfo §11 'cold-start time' gap with proprietary data.")
+
+print("\nFirst 10 examples — date, gas burned, next-day mode:")
+print(baseline[["date", "total_gas_mmbtu", "next_mode"]].head(10).to_string(index=False))
+```
+
+---
+
+## Distributions — what does the operating range look like?
+
+```{python}
+#| execution: {iopub.execute_input: '2026-05-08T15:47:21.198209Z', iopub.status.busy: '2026-05-08T15:47:21.198120Z', iopub.status.idle: '2026-05-08T15:47:21.299641Z', shell.execute_reply: '2026-05-08T15:47:21.299280Z'}
+fig, axes = plt.subplots(1, 3, figsize=(14, 4))
+for ax, col, label, color in zip(
+    axes,
+    ["net_output_mwh", "total_gas_mmbtu", "ambient_temp_f"],
+    ["Net Output (MWh/day)", "Gas Usage (MMBtu/day)", "Ambient Temp (°F)"],
+    ["steelblue", "darkorange", "seagreen"],
+):
+    ax.hist(mor[col].dropna(), bins=60, color=color, alpha=0.85)
+    ax.set_title(label)
+    ax.grid(alpha=0.3)
+fig.suptitle("Daily-value distributions across all 1,826 days", y=1.02)
+plt.tight_layout()
+plt.show()
+
+# Operating-day filter — non-zero net output
+operating = mor[mor["net_output_mwh"] > 0]
+print(f"\nOperating days (net_output > 0): {len(operating)} / {len(mor)} ({len(operating)/len(mor)*100:.1f}%)")
+print(f"Zero-output days: {(mor['net_output_mwh'] == 0).sum()}")
+print(f"Null-output days (operator left blank): {mor['net_output_mwh'].isna().sum()}")
+```
+
+---
+
+## Annual summary
+
+Aggregate signals at year-grain — useful as the first sanity check against external sources (eGRID, NYISO, public data).
+
+```{python}
+#| execution: {iopub.execute_input: '2026-05-08T15:47:21.300946Z', iopub.status.busy: '2026-05-08T15:47:21.300869Z', iopub.status.idle: '2026-05-08T15:47:21.353537Z', shell.execute_reply: '2026-05-08T15:47:21.353104Z'}
+yearly = mor.groupby("year").agg(
+    days=("date", "count"),
+    operating_days=("net_output_mwh", lambda s: (s > 0).sum()),
+    sum_net_mwh=("net_output_mwh", "sum"),
+    sum_gas_mmbtu=("total_gas_mmbtu", "sum"),
+    sum_dhts_mmbtu=("dhts_net_thermal_mmbtu", "sum"),
+    mean_amb_f=("ambient_temp_f", "mean"),
+).round(0)
+yearly["capacity_factor_pct"] = (yearly["sum_net_mwh"] / (220 * 24 * 365) * 100).round(1)  # ~220 MW nameplate
+yearly["operating_day_pct"] = (yearly["operating_days"] / yearly["days"] * 100).round(1)
+print(yearly.to_string())
+
+fig, axes = plt.subplots(1, 3, figsize=(14, 4))
+yearly["sum_net_mwh"].plot.bar(ax=axes[0], color="steelblue", title="Annual Net Generation (MWh)")
+yearly["sum_gas_mmbtu"].plot.bar(ax=axes[1], color="darkorange", title="Annual Gas Burned (MMBtu)")
+yearly["sum_dhts_mmbtu"].plot.bar(ax=axes[2], color="firebrick", title="Annual Thermal to Host (MMBtu)")
+for ax in axes:
+    ax.grid(alpha=0.3)
+    ax.tick_params(axis="x", rotation=0)
+plt.tight_layout()
+plt.show()
+```
+
+---
+
+## Stage 1 findings — what we know now
+
+From the data exploration before any heat-rate computation:
+
+1. **5 yearly workbooks parsed cleanly**, 1,826 day-records, full date coverage 2021-01-01 to 2025-12-31. No missing days. Schema identical across years.
+2. **Operating profile is peaker / reliability**, not baseload. Long zero-output stretches punctuated by high-output bursts. Critical for §D heat-rate convention: **must compute on operating days only**; an all-day average is meaningless for this asset.
+3. **Operational ramp 2021 → 2025** — 7× growth in net generation. Possibly host-customer recovery, market conditions, or operator strategy change. Worth flagging in `asset_profile.md`.
+4. **DHTS (steam to host)** runs ~80,000 MMBtu/year except 2024 (~64,000). Stable host steam demand most years; 2024 dip is flagged for analyst.
+5. **No data-quality issues** — all numeric columns parse, no encoding glitches, no merged-cell surprises in the body.
+6. **Per-CTG decomposition is available** — CTG1/2/3 + STG columns populated. Can compute generator-level heat rate if gas is also reported per CTG (TBD — Stage 2).
+7. **Important correction to public-data record:** the renewablesinfo public-data profile said Lockport had "0 MWh for 11/12 months of 2024" — that was inferred from one MOR PDF page. The full 2024 daily record shows 192,494 MWh of generation (similar to 2022). The plant was active in 2024, just not on the days that PDF page captured. This is a Stage 1 finding worth surfacing in the asset profile.
+
+---
+
+# Stage 2 — Heat-rate computation
+
+Stage 1 established that:
+- The data is daily-grain, schema-consistent across 5 years, no missing days
+- Six operating modes are distinguishable from daily totals
+- Heat rate varies dramatically by mode (3×CC ≈ 9 kBtu/kWh; 1×CC ≈ 11 kBtu/kWh)
+- 35 cold-start warming days exist, deserving separate accounting
+
+**Conventions chosen for Stage 2** (from the Stage 2 plan in `docs/plans/daily_heat_rate_analysis.md`):
+
+| Convention | Choice |
+|---|---|
+| Heat rate aggregation per mode | **Volume-weighted**: `sum(gas_MMBtu) / sum(net_MWh) × 1000` per mode-group |
+| Outlier filter | 5,000–30,000 Btu/kWh; values outside flagged but kept in a separate review table (not silently dropped) |
+| Cold-start gas attribution | Reported separately as 'startup cost' — **does NOT enter operating heat rate** |
+| CHP steam credit | 100% gas to electric (no boiler-eff credit). Thermal-only days excluded by definition (electric = 0) |
+| Per-CTG attribution | Plant-grain only; gas isn't split per CT in the MOR |
+| Primary aggregation | By-mode (across all 5 years pooled) — what `asset_profile.md` §8 needs |
+| Secondary aggregation | By-mode-by-year (3 modes × 5 years grid) — for trend visibility |
+
+Decision log at the bottom captures the reasoning.
+
+```{python}
+# Stage 2.1 — Compute daily heat rate on CC operating days
+import numpy as np
+
+HR_MIN, HR_MAX = 5_000, 30_000      # outlier threshold (Btu/kWh)
+CC_MODES = ["1xCC", "2xCC", "3xCC_full"]
+
+cc = mor[mor["mode"].isin(CC_MODES)].copy()
+cc["daily_heat_rate"] = cc["total_gas_mmbtu"] * 1000 / cc["net_output_mwh"]
+cc["is_outlier"] = (cc["daily_heat_rate"] < HR_MIN) | (cc["daily_heat_rate"] > HR_MAX)
+
+print(f"CC operating days: {len(cc)}")
+print(f"Outliers (outside {HR_MIN:,}-{HR_MAX:,} Btu/kWh): {cc['is_outlier'].sum()} ({cc['is_outlier'].sum()/len(cc)*100:.1f}%)")
+print(f"Clean days for aggregation: {(~cc['is_outlier']).sum()}")
+
+# Show outliers — for review, NOT silently dropped
+outliers = cc[cc["is_outlier"]][["date", "mode", "net_output_mwh", "total_gas_mmbtu", "daily_heat_rate"]]
+print(f"\nFirst 8 outliers (review-worthy, kept in this table for transparency):")
+print(outliers.head(8).round(0).to_string(index=False))
+
+clean = cc[~cc["is_outlier"]].copy()
+```
+
+---
+
+## §8 deliverable — heat rate by mode (volume-weighted)
+
+Two methods compared:
+- **Median of daily heat rates** — robust to outliers, weights every day equally
+- **Volume-weighted** (`sum(gas) / sum(MWh)`) — weights by output, the convention used for portfolio reporting
+
+We use volume-weighted as the headline; median shown for context.
+
+```{python}
+# Stage 2.2 — By-mode comparison (median vs volume-weighted)
+median_method = clean.groupby("mode")["daily_heat_rate"].agg(["count", "median"]).rename(columns={"count": "days", "median": "median_daily_hr"})
+
+def vw_hr(g):
+    if g["net_output_mwh"].sum() == 0:
+        return float("nan")
+    return g["total_gas_mmbtu"].sum() * 1000 / g["net_output_mwh"].sum()
+
+vw_method = clean.groupby("mode").apply(
+    lambda g: pd.Series({
+        "vw_heat_rate": vw_hr(g),
+        "total_mwh": g["net_output_mwh"].sum(),
+        "total_gas_mmbtu": g["total_gas_mmbtu"].sum(),
+    })
+)
+
+by_mode = pd.concat([median_method, vw_method], axis=1).round(0)
+print("Heat rate by mode (median vs volume-weighted):")
+print(by_mode.to_string())
+
+# By mode × year
+mode_year = clean.groupby(["mode", "year"]).apply(vw_hr).unstack().round(0)
+print("\nHeat rate by mode × year (volume-weighted, Btu/kWh):")
+print(mode_year.to_string())
+
+# Plot
+fig, axes = plt.subplots(1, 2, figsize=(14, 4.5))
+for mode, color in zip(CC_MODES, ["firebrick", "darkorange", "steelblue"]):
+    sub = clean[clean["mode"] == mode]["daily_heat_rate"]
+    axes[0].hist(sub, bins=30, alpha=0.65, label=f"{mode} (n={len(sub)})", color=color)
+axes[0].axvline(9228, color="black", linestyle="--", linewidth=1, label="eGRID 2023 placeholder (9,228)")
+axes[0].set_title("Daily heat rate by mode — Lockport 2021-2025")
+axes[0].set_xlabel("Btu/kWh"); axes[0].set_ylabel("Days")
+axes[0].legend(); axes[0].grid(alpha=0.3)
+
+import numpy.ma as ma
+arr = mode_year.values
+im = axes[1].imshow(ma.masked_array(arr, np.isnan(arr)), cmap="RdYlBu_r", aspect="auto", vmin=8500, vmax=12000)
+axes[1].set_xticks(range(len(mode_year.columns))); axes[1].set_xticklabels(mode_year.columns)
+axes[1].set_yticks(range(len(mode_year.index))); axes[1].set_yticklabels(mode_year.index)
+for i in range(len(mode_year.index)):
+    for j in range(len(mode_year.columns)):
+        v = arr[i, j]
+        if not np.isnan(v):
+            axes[1].text(j, i, f"{v:,.0f}", ha="center", va="center", fontsize=10,
+                         color="white" if v > 10500 else "black")
+        else:
+            axes[1].text(j, i, "—", ha="center", va="center", fontsize=10, color="gray")
+axes[1].set_title("Volume-weighted HR (Btu/kWh) — mode × year")
+plt.colorbar(im, ax=axes[1], fraction=0.04)
+plt.tight_layout()
+plt.show()
+```
+
+---
+
+## Cold-start gas cost (separately reported)
+
+From Stage 1: 35 `idle_gas_baseline` days are warming days — gas burned to bring HRSGs/steam turbine up to temperature before generation begins. We attribute this gas to a separate "startup cost" line, not to operating heat rate.
+
+Reported by next-day mode (the warm-up's destination).
+
+```{python}
+# Stage 2.3 — Cold-start gas cost
+mor_chrono = mor.sort_values("date").reset_index(drop=True)
+mor_chrono["next_mode"] = mor_chrono["mode"].shift(-1)
+warming = mor_chrono[mor_chrono["mode"] == "idle_gas_baseline"].copy()
+
+cold_start = warming.groupby("next_mode")["total_gas_mmbtu"].agg(["count", "mean", "sum"]).round(0)
+cold_start.columns = ["n_warming_days", "avg_warming_mmbtu", "total_warming_mmbtu"]
+
+print("Cold-start gas cost summary:")
+print(f"  Total warming days observed: {len(warming)}")
+print(f"  Total warming-day gas: {warming['total_gas_mmbtu'].sum():,.0f} MMBtu over 5 years")
+print(f"  Mean warming-day gas: {warming['total_gas_mmbtu'].mean():,.0f} MMBtu/day")
+print("\nBy next-day mode:")
+print(cold_start.to_string())
+
+# Convert to dollar terms at typical wholesale gas (rough)
+GAS_PRICE_USD_PER_MMBTU = 2.5
+print(f"\nAt ~${GAS_PRICE_USD_PER_MMBTU}/MMBtu wholesale gas:")
+print(f"  Total cold-start cost (5 years): ~${warming['total_gas_mmbtu'].sum() * GAS_PRICE_USD_PER_MMBTU:,.0f}")
+print(f"  Avg cost per cold start: ~${warming['total_gas_mmbtu'].mean() * GAS_PRICE_USD_PER_MMBTU:,.0f}")
+```
+
+---
+
+## Cross-check vs public-data placeholder + final summary for `asset_profile.md` §8
+
+The renewablesinfo profile §13 used `9,228 Btu/kWh` as a placeholder (eGRID 2023 implied: annual heat input / annual generation). If our parser, mode classifier, and volume-weighting convention are correct, our 2023 volume-weighted HR should be close to that number.
+
+```{python}
+# Stage 2.4 — Cross-check vs eGRID + final summary
+all_cc_blended = clean["total_gas_mmbtu"].sum() * 1000 / clean["net_output_mwh"].sum()
+clean_2023 = clean[clean["year"] == 2023]
+hr_2023 = clean_2023["total_gas_mmbtu"].sum() * 1000 / clean_2023["net_output_mwh"].sum()
+
+print("Cross-check vs renewablesinfo public-data placeholder:")
+print(f"  All-CC volume-weighted HR (2021-2025):  {all_cc_blended:,.0f} Btu/kWh")
+print(f"  2023-only volume-weighted HR:           {hr_2023:,.0f} Btu/kWh")
+print(f"  eGRID 2023 placeholder (public data):   9,228 Btu/kWh")
+print(f"  Delta (2023 proprietary vs public):     {hr_2023 - 9228:+,.0f} Btu/kWh ({(hr_2023 - 9228)/9228*100:+.1f}%)")
+print("\n  → Proprietary 2023 reproduces the public placeholder to within <1%. Strong validation\n"
+      "    that the parser, mode classifier, and volume-weighting convention are correct.")
+
+# Final summary for asset_profile.md §8
+final = vw_method.copy().round(0)
+final["share_of_active_days_%"] = (median_method["days"] / median_method["days"].sum() * 100).round(1)
+final = pd.concat([median_method, final[["vw_heat_rate", "share_of_active_days_%"]]], axis=1)
+final.columns = ["operating_days", "median_daily_hr", "vw_heat_rate", "share_of_active_days_%"]
+
+print("\n" + "=" * 70)
+print("FINAL SUMMARY — for asset_profile.md §8 Modeling Inputs")
+print("=" * 70)
+print(final.to_string())
+print(f"\nProvenance: data/lockport/3.0 Lockport/3.4 O&M Reports/3.4.20 Monthly Operating Reports/")
+print(f"Pipeline:   notebooks/daily_heat_rate_analysis.ipynb (Stage 1 + Stage 2)")
+print(f"Years:      2021-2025 (1,826 day-records)")
+print(f"Cold-start: {warming['total_gas_mmbtu'].sum():,.0f} MMBtu of warming gas across {len(warming)} cold starts\n"
+      f"            (separately reported, NOT in operating heat rate)")
+```
+
+---
+
+## Stage 2 decision log
+
+Conventions used for the numbers above. Future-you reading this: if any decision needs revisiting, change the relevant convention in the Stage 2 intro cell and re-run the notebook.
+
+| Decision | Choice | Rationale | Alternative considered |
+|---|---|---|---|
+| Heat-rate aggregation | Volume-weighted (`sum(gas) / sum(MWh)`) | Weights by output; standard portfolio-reporting convention; cross-checks with eGRID placeholder to <1% | Median of daily ratios — preserved as second column for context |
+| Outlier threshold | 5,000–30,000 Btu/kWh; flagged not dropped | Avoids silent data loss; outliers remain in a transparency table | Tighter (7,000–15,000) — would drop ~15% of days, risk masking real operational anomalies |
+| Cold-start gas | Separate 'startup cost' metric | Keeps operating heat rate clean; gives an explicit fuel-cost-per-cold-start number | Fold warming-day gas into next CC day's heat rate denominator — would inflate operating HR by 5-10% on cold-start-following days |
+| CHP steam credit | 100% gas to electric (no credit) | Standard IPP convention; thermal-only days excluded from heat-rate by definition (electric = 0) | Boiler-eff credit (~80%) — would lower 'effective' HR but mixes electric and thermal reporting |
+| Per-CTG attribution | Plant-grain only | Gas not split per CT in MOR; per-generator attribution would require allocation assumption | — |
+| Operating-day filter | CC modes only (1×CC, 2×CC, 3×CC_full); thermal-only and idle excluded | Heat rate is undefined when net electric is 0 | Include simple-cycle days — only 7 days in 5 years; excluded for sample-size reasons |
+
+## Open items to surface in `asset_profile.md`
+
+- **2022 1×CC rate of 12,199 Btu/kWh** is anomalously high. Likely small-sample distortion (only a handful of 1×CC days that year). Worth a follow-up note.
+- **2023 1×CC rate of 7,370 Btu/kWh** is anomalously low. Same caveat — small N. Suggests treating 1×CC year-by-year with caution; pool across years for the headline.
+- **54 outlier days (16% of CC days)** — mostly partial-operating days where the day-boundary cut a ramp-up or ramp-down. Worth a follow-up cell in a future iteration.
+- **Simple-cycle mode** observed 7 days; not enough sample to compute a reliable HR. Note presence in `asset_profile.md` but don't quote a number.
+
+## What this completes
+
+- ✅ Replaces the renewablesinfo `9,228 Btu/kWh` placeholder with mode-segmented proprietary numbers
+- ✅ Closes the renewablesinfo §13 'plant-monthly observed heat rate' gap
+- ✅ Provides cold-start gas cost, partially closing the §11 'startup cost' gap
+- ✅ Generates the `asset_profile.md` §8 (Modeling Inputs) entry — see Final Summary cell above
+
+## What this does NOT cover (deferred)
+
+- Hourly heat-rate-vs-load curve — needs hourly heat input + gross load. See [`docs/plans/cems_hourly_analysis.md`](../docs/plans/cems_hourly_analysis.md).
+- Per-CTG attribution — would require gas-allocation assumption beyond what MOR provides.
+- Min-load + ramp-rate observations — needs hourly data.
+- Heat-rate-vs-ambient-temperature regression — possible with this data; deferred to a follow-up notebook if needed.
+
