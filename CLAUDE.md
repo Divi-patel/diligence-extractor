@@ -130,6 +130,7 @@ diligence-extractor/
 - ⏸ **Tabular pipeline (`scripts/tabular/`)** — not started. Folder + README placeholder only.
 - ⏸ **Profile assembler (`scripts/profile/`)** — not started. Folder + README placeholder only.
 - 📋 **Improvements roadmap** — 10 prioritized phases in [`docs/plans/improvements.md`](./docs/plans/improvements.md). Recommended P0 triple: OCR + data-integrity validator + triage robustness (~3-4 hours).
+- 🌟 **North-star framework vision** — [`docs/plans/framework_north_star.md`](./docs/plans/framework_north_star.md). The longer-horizon vision: turn this from a Lockport-specific extractor into a repeatable framework for querying complex diligence datasets across deals. Phased roadmap (α: finish Lockport → β: second deal → γ: extract abstraction → δ: interactive Q&A). 8 open research questions logged.
 - 📋 **Asset profile schema** — drafted at [`docs/asset_profile_schema.md`](./docs/asset_profile_schema.md). v0; will iterate after the first Lockport profile is generated.
 - 📋 **Tabular data inventory** — catalogued at [`docs/tabular_data_inventory.md`](./docs/tabular_data_inventory.md). Maps the 760+ Excel/CSV files in the Lockport data room to specific modeling inputs (heat rate, EFORd, DMNC capacity, GL-level OpEx) and shows which renewablesinfo §11 gaps each closes. Recipes included for direct computation before `scripts/tabular/` exists.
 
