@@ -129,8 +129,8 @@ Layers 1, 2, 3 produce the inputs Layer 4 indexes; Layer 4 serves Layer 5. Each 
 For a NEW deal:
 
 1. **Drop the data room** at `data/<deal-name>/`
-2. **Run inventory** — produces `outputs/<deal>/navigation.md` automatically
-3. **Run extraction** — `scripts/pdf/` and `scripts/tabular/` ingest everything; produces `outputs/<deal>/extraction/`
+2. **Run inventory** — produces `outputs/<deal>/catalog/navigation.md` automatically
+3. **Run extraction/search** — `scripts/navigator/` writes question-specific work to `outputs/<deal>/query_runs/<query>/`; `scripts/tabular/` writes reusable model-input analyses to `outputs/<deal>/analytics/<analysis_slug>/`
 4. **Run entity resolution** — produces a `entities.json` with the alias graph and canonical IDs
 5. **Run profile assembly** — produces `outputs/<deal>/asset_profile.md` per the schema
 6. **Investigate interactively** — query the layered knowledge base via a Q&A interface; each answer cites sources

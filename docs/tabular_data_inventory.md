@@ -171,7 +171,7 @@ The 74.54 MW figure is **plant-level Demonstrated PMPC (Post-test Maximum Power 
 | Original Path | seller's path within the data room |
 | Updated Path | (present only when renamed; usually NaN) |
 
-**This is the seller's own catalog of the entire 1,096-file data room.** It's the canonical source for `outputs/<asset>/navigation.md` and should be parsed first when building any per-asset profile. Every entry has a stable seller-issued identifier (the `D-XXXX` or `F-XX` index).
+**This is the seller's own catalog of the entire 1,096-file data room.** It's the canonical source for `outputs/<asset>/catalog/navigation.md` and should be parsed first when building any per-asset profile. Every entry has a stable seller-issued identifier (the `D-XXXX` or `F-XX` index).
 
 ---
 
@@ -311,7 +311,7 @@ The renewablesinfo profile §11 listed gaps. Here's what this data room can clos
 
 When the [`scripts/tabular/`](../scripts/tabular/) module is built, it should:
 
-1. **Ingest the index file first** to produce `outputs/<asset>/navigation.md`. This becomes the single source of truth for "what's in the data room."
+1. **Ingest the index file first** to produce `outputs/<asset>/catalog/navigation.md`. This becomes the single source of truth for "what's in the data room."
 2. **Process the MOR Excel files** to produce a long-format parquet with `(date, year, month, ctg_id, gas_mmbtu, net_mwh, gross_mwh, dhts_steam_load, …)` — daily-grain operational time series.
 3. **Process the GADS Rollup** into event-level + performance-level parquets.
 4. **Process the DMNC sheet** into a small structured record per (season, year).
@@ -319,7 +319,7 @@ When the [`scripts/tabular/`](../scripts/tabular/) module is built, it should:
 6. **Skip** the spare parts inventory and PRC-005 unless explicitly needed.
 7. **Daily GADS logs** are optional — only ingest if a use case needs daily granularity.
 
-Each output goes to `outputs/<asset>/extraction/tabular/<source-slug>.parquet` plus a `manifest.json` recording what was ingested and from where.
+Each reusable model-input analysis should write to `outputs/<asset>/analytics/<analysis_slug>/tabular/<source-slug>.parquet` plus a `manifest.json` recording what was ingested and from where. If the tabular work is tied to a specific diligence question, write it under `outputs/<asset>/query_runs/<query>/05_tabular_inputs/` instead.
 
 Then [`scripts/profile/`](../scripts/profile/) reads these parquets and assembles the `asset_profile.md` per the schema.
 
@@ -381,6 +381,6 @@ These three recipes alone close the largest gaps the renewablesinfo profile flag
 
 **Current:** inventoried; recipes documented; nothing actually ingested into parquet form yet.
 
-**Next:** when `scripts/tabular/` is built, start with the index file (Recipe 0 — navigation.md) and the MOR Excel files (Recipe 1 — heat rate) since those are the highest-leverage. GADS Rollup second. Trial Balances third.
+**Next:** when `scripts/tabular/` is built, start with the index file (Recipe 0 — `catalog/navigation.md`) and the MOR Excel files (Recipe 1 — heat rate) since those are the highest-leverage. GADS Rollup second. Trial Balances third.
 
 **Schema status:** v0. Will iterate after the first time we actually parse one of these files end-to-end and discover the inevitable column-naming / merged-cell / date-format surprises.

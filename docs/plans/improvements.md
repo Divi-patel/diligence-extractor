@@ -2,7 +2,7 @@
 
 **Status**: draft
 **Created**: 2026-04-22
-**Last updated**: 2026-04-22
+**Last updated**: 2026-05-26
 **Phases**: 10 (priority-tiered, pick-and-execute independently)
 
 ## Context
@@ -19,6 +19,8 @@ Re-examination of the markitdown outputs and visual inspection of the DMR surfac
 - **Triage's page-1 heuristic is too narrow.** The Lockport Amendment contract had a scanned cover page (41 chars) but the rest may be native. Sampling only page 1 can mis-route.
 
 Ten improvement items now. They're **independent**, organized by priority tier, and each includes a detailed architecture (not just goal/files). Execute any one in a sitting.
+
+**2026-05-26 note:** the model-facing navigator now has a narrower Phase 3 OCR quality audit for LTSA/O&M targets (`scripts/navigator/ocr_quality_audit.py`). It does not replace the broader pipeline improvements below, but it does capture the same risk classes for current Lockport OCR outputs: orientation, watermark/stamp bleed, barcode/visual-artifact review, table-layout risk, numeric-integrity review, and watermark-only risk.
 
 **Related docs (within this repo):**
 - Architecture: [../architecture.md](../architecture.md)

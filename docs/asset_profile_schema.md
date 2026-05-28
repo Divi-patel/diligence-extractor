@@ -120,7 +120,7 @@ What the audited statements say.
 - CapEx history and capitalized improvements
 - OpEx breakdown if available (fuel, O&M, SG&A, taxes, insurance)
 
-Numbers in a table should ALWAYS link to the source PDF page where the number lives. Where docling extracted tables, link to `outputs/<asset>/extraction/pdfs/<file>.md` line numbers.
+Numbers in a table should ALWAYS link to the source PDF page where the number lives. Where docling extracted tables, link to the relevant query-run or analysis extraction, such as `outputs/<asset>/query_runs/<query>/02_search_surface/extraction/pdf_native/<file>.md` line numbers.
 
 ### 4. Operational profile
 
@@ -135,7 +135,7 @@ What the MORs and operations data show.
 - Equipment inventory (turbines, transformers, balance-of-plant)
 - Operator-reported KPIs
 
-Tabular MOR data (when seller provides Excel versions) goes into `outputs/<asset>/extraction/tabular/` and is summarized here.
+Tabular MOR data (when seller provides Excel versions) goes into `outputs/<asset>/analytics/<analysis_slug>/tabular/` and is summarized here.
 
 ### 5. Environmental & compliance
 
@@ -256,7 +256,7 @@ Examples:
 | 2024 Jan generation | 39,516 MWh | [model.xlsx:dispatch!C24] |
 ```
 
-The `<doc-stem>` matches the filename slug used in `outputs/<asset>/extraction/pdfs/` and `extraction/tabular/`.
+The `<doc-stem>` matches the filename slug used in the relevant query-run extraction folder or analytics tabular folder.
 
 ---
 

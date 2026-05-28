@@ -15,6 +15,12 @@ docs/findings/
     ├── 01_markitdown_mor_2025_jan.md        ← markitdown output, MOR
     ├── 02_markitdown_audited_fs_2021.md     ← markitdown output, Audited FS
     ├── 03_markitdown_dmr_2024.md            ← markitdown output, DMR (2 KB watermark-only — silent failure evidence)
+    ├── 04_ltsa_ocr_quality_audit.md         ← Phase 3 OCR quality labels for Lockport LTSA/O&M targets
+    ├── 05_ltsa_contract_stack_assessment.md  ← Phase 4A contract-stack assessment findings
+    ├── 06_ltsa_clause_review.md             ← Phase 4B clause-review findings and source-review queue
+    ├── 07_ltsa_source_validation.md         ← Phase 4C source-row/page validation findings
+    ├── 08_ltsa_page_citation_packet.md      ← Phase 4D source-review page citation packet
+    ├── 09_lockport_output_map_and_categorization.md ← checked-in map of gitignored Lockport outputs
     ├── notes.md                              ← evidence log with real before/after snippets (markitdown only)
     └── pipeline-run-findings.md              ← summary of the docling+pipeline batch run
 ```
@@ -175,7 +181,13 @@ Each would surface 2–3 new nuances without duplicating what Lockport already t
 
 - **2026-04-22**: Lockport baseline complete (MOR, Audited FS, DMR). Six cross-cutting nuances catalogued.
 - **2026-04-22**: Pipeline prototype built and validated end-to-end. Ran on 6 Lockport PDFs (3 original + contract + 2nd MOR + 2nd DMR). Docling resolved balance-sheet column shatter; triage caught 3 scanned-doc silent failures. See [lockport/pipeline-run/findings.md](./lockport/pipeline-run/findings.md).
-- Next: OCR integration (MinerU or Mistral API) for the 3 flagged-scanned docs. Driven by real work, not scheduled.
+- **2026-05-26**: Lockport LTSA/O&M OCR quality audit added. It labels orientation, watermark/stamp bleed, barcode/visual-artifact review, table-layout risk, numeric-integrity review, and watermark-only risk before Phase 4 fact extraction. See [lockport/04_ltsa_ocr_quality_audit.md](./lockport/04_ltsa_ocr_quality_audit.md).
+- **2026-05-27**: Lockport LTSA contract-stack assessment added. It separates NAES O&M, direct OEM LTSA/OEM CSA, GE/HGP major-maintenance, Delphi/GMCH ESA, CCI/CCES commercial context, and fee-magnitude evidence. See [lockport/05_ltsa_contract_stack_assessment.md](./lockport/05_ltsa_contract_stack_assessment.md).
+- **2026-05-27**: Lockport Phase 4B LTSA/O&M clause review added. It turns the contract-stack assessment into a source-review queue for NAES term/fee clauses, OEM LTSA scoped non-findings, HGP history, GMCH ESA terms, CCI/CCES commercial false positives, and fee magnitude sources. See [lockport/06_ltsa_clause_review.md](./lockport/06_ltsa_clause_review.md).
+- **2026-05-27**: Lockport Phase 4C LTSA/O&M source validation added. It validates workbook rows and native PDF text references while keeping OCR-heavy NAES O&M and GMCH/Delphi ESA sources page-review gated. See [lockport/07_ltsa_source_validation.md](./lockport/07_ltsa_source_validation.md).
+- **2026-05-27**: Lockport Phase 4D LTSA/O&M page citation packet added. It renders exact native-PDF page hits and clearly labeled OCR page-review windows while preserving seller/original/local paths. See [lockport/08_ltsa_page_citation_packet.md](./lockport/08_ltsa_page_citation_packet.md).
+- **2026-05-27**: Lockport output map and categorization snapshot added. It summarizes the gitignored `outputs/lockport/` structure, catalog classes, topic tags, and current LTSA/O&M query-run package. See [lockport/09_lockport_output_map_and_categorization.md](./lockport/09_lockport_output_map_and_categorization.md).
+- Next: human source-page review for OCR-heavy contract values before model handoff.
 
 ## Sub-components
 

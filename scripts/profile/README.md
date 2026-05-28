@@ -10,7 +10,7 @@ Combines outputs from [`../pdf/`](../pdf/) and [`../tabular/`](../tabular/) into
 
 For each `<asset>` in `data/`:
 
-1. **Inventory the data room** → write `outputs/<asset>/navigation.md` describing what's there
+1. **Read the navigator inventory** from `outputs/<asset>/catalog/` and `outputs/<asset>/navigation.md` (produced by [`../navigator/`](../navigator/))
 2. **Read PDF extractions** from `outputs/<asset>/extraction/pdfs/` (produced by the pdf pipeline)
 3. **Read tabular extractions** from `outputs/<asset>/extraction/tabular/` (produced by the tabular pipeline)
 4. **Resolve entities** — match plant/operator/counterparty names across documents (internal-only; not connected to renewablesinfo public-data IDs)
@@ -22,7 +22,8 @@ For each `<asset>` in `data/`:
 
 ```
 outputs/<asset>/
-├── navigation.md          # what's in the data room (catalog)
+├── navigation.md          # from scripts/navigator/
+├── catalog/               # files.jsonl + summary.json from scripts/navigator/
 ├── extraction/
 │   ├── pdfs/              # pipeline-converted markdown (from scripts/pdf)
 │   └── tabular/           # parsed Excel/CSV (from scripts/tabular)

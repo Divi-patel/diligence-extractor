@@ -9,6 +9,12 @@ A reference design for converting heterogeneous PDFs (contracts, financial state
 > **Planned extensions:** see [plans/improvements.md](./plans/improvements.md) for 10 prioritized improvement phases — most consequentially, OCR integration with vision-LLM (to unlock scanned docs like the DMR with landscape + rotated-header tables), data-integrity validation (to catch silent numeric corruption from watermark bleed-through), and a new preprocessing stage (watermark stripping + orientation detection) before convert.
 
 > **Related:** [nuances.md](./nuances.md) · [findings/README.md](./findings/README.md)
+>
+> **Navigator note (added 2026-05-26):** this remains the PDF-pipeline architecture. The data-room inventory and model-facing navigator layer now has its own architecture note at [`navigator_architecture.md`](./navigator_architecture.md), with the first implementation in [`scripts/navigator/`](../scripts/navigator/).
+>
+> **OCR quality note (added 2026-05-26):** the navigator now has a Phase 3 OCR quality audit at [`scripts/navigator/ocr_quality_audit.py`](../scripts/navigator/ocr_quality_audit.py). It carries forward the real-world lessons from this document by labeling orientation, watermark/stamp bleed, barcode/visual-artifact review, table-layout risk, numeric-integrity review, and watermark-only risk before OCR text can be used for Phase 4 facts.
+>
+> **Contract-stack note (added 2026-05-27):** the navigator now has a Phase 4A assessment at [`scripts/navigator/service_structure_assessment.py`](../scripts/navigator/service_structure_assessment.py). It uses OCR/search outputs as a review surface, propagates quality labels into findings, and keeps OEM LTSA/OEM CSA, O&M operator, major-maintenance, steam-host/ESA, and commercial-credit layers separate.
 
 ---
 
