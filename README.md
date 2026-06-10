@@ -1,110 +1,197 @@
 # diligence-extractor
 
-A staged pipeline for converting heterogeneous diligence PDFs (contracts, financial statements, operational reports, scanned regulatory forms, real estate records) into clean Markdown + queryable structured tables, with a per-doc manifest and silent-failure detection.
+Evidence-backed diligence data-room tooling for energy assets.
 
-> **Status:** prototype migrated from `Learning/coding/extra/markitdown_pdf_experiments/`. Validated end-to-end on 6 Lockport diligence docs (2026-04-22). Active improvement work in [`docs/plans/improvements.md`](docs/plans/improvements.md).
+This repo turns proprietary seller data rooms into inspectable catalogs, targeted extraction packages, analytical notebooks, and eventually a source-backed `asset_profile.md`. The current acceptance case is Lockport, a gas thermal plant data room with PDFs, Excel workbooks, operating reports, contracts, and model-facing questions around LTSA/O&M, heat rate, service costs, and source provenance.
 
-## What this does
+The project is intentionally not a generic chatbot. It is an evidence system first: every useful output should say where it came from, how reliable the extraction is, and what still needs human review.
 
-For each PDF you feed it:
+## Public Repo Scope
 
-1. **Triage** — classify scanned vs native, doc class, page count, watermark presence, orientation
-2. **Route & convert** — dispatch to markitdown (prose) or docling (tables); flag scanned docs for OCR
-3. **Validate** — content-level checks (unique-token count, line length, repeat ratio) to catch silent failures
-4. **Store** — write per-doc Markdown + a manifest.json with full provenance
+This repository should contain:
 
-## Repo layout
+- source code under `scripts/`,
+- tests under `tests/`,
+- methodology, plans, and checked-in findings under `docs/`,
+- notebooks with outputs stripped under `notebooks/`.
 
+This repository should not contain:
+
+- proprietary source data rooms under `data/`,
+- generated extraction outputs under `outputs/`,
+- secrets, API keys, local environment files, or client deliverables.
+
+`data/` and `outputs/` are gitignored on purpose. When generated output state matters, add a checked-in summary under `docs/findings/` instead of committing the output files.
+
+## Start Here
+
+| Need | Read |
+|---|---|
+| Understand the project map | [`docs/README.md`](docs/README.md) |
+| Run the navigator | [`scripts/navigator/README.md`](scripts/navigator/README.md) |
+| Run the PDF pipeline | [`scripts/pdf/README.md`](scripts/pdf/README.md) |
+| Understand the navigator architecture | [`docs/navigator_architecture.md`](docs/navigator_architecture.md) |
+| See the current Lockport output snapshot | [`docs/findings/lockport/09_lockport_output_map_and_categorization.md`](docs/findings/lockport/09_lockport_output_map_and_categorization.md) |
+| Understand the notebook workflow | [`docs/notebook_methodology.md`](docs/notebook_methodology.md) and [`notebooks/README.md`](notebooks/README.md) |
+| Resume the latest documented work session | [`docs/extra/tasks_history/`](docs/extra/tasks_history/) |
+
+## What It Does
+
+For a diligence data room, the repo supports four working layers today:
+
+1. **PDF pipeline**: triage PDFs, route to the right converter, validate output, and write conversion manifests.
+2. **Navigator**: inventory an asset data room, classify files, build focused query surfaces, run targeted OCR, label OCR quality, and produce source-review packages.
+3. **Analytical notebooks**: answer model-input questions from structured seller files before hardening anything into scripts.
+4. **Checked-in findings**: summarize important generated output states without committing confidential `outputs/` artifacts.
+
+The intended end state is:
+
+```text
+data/<asset>/                         # gitignored seller data room
+  PDFs, Excel, CSV, indexes
+        |
+        v
+outputs/<asset>/                      # gitignored generated artifacts
+  catalog/                            # asset-wide inventory and navigation
+  query_runs/<query>/                 # one package per diligence question
+  analytics/<analysis_slug>/          # notebook/model-input analyses
+  evidence_store/                     # future accepted facts
+  asset_profile.md                    # future final deliverable
 ```
+
+## Current Status
+
+| Area | Status | Entry points |
+|---|---|---|
+| PDF pipeline | Working prototype validated on Lockport PDFs | [`scripts/pdf/`](scripts/pdf/), [`docs/architecture.md`](docs/architecture.md) |
+| Navigator inventory | Working for Lockport and Deal 2 seller indexes | [`scripts/navigator/inventory.py`](scripts/navigator/inventory.py) |
+| Lockport LTSA/O&M query | Implemented through source-review page citations, Phase 4D | [`docs/plans/model_facing_diligence_navigator.md`](docs/plans/model_facing_diligence_navigator.md) |
+| OCR quality and page review | Implemented for targeted Lockport LTSA/O&M candidates | [`docs/findings/lockport/08_ltsa_page_citation_packet.md`](docs/findings/lockport/08_ltsa_page_citation_packet.md) |
+| Daily heat-rate analysis | Stage 1 + Stage 2 notebook complete | [`notebooks/daily_heat_rate_analysis.ipynb`](notebooks/daily_heat_rate_analysis.ipynb), [`docs/plans/daily_heat_rate_analysis.md`](docs/plans/daily_heat_rate_analysis.md) |
+| Tabular pipeline | Planned, not implemented | [`scripts/tabular/README.md`](scripts/tabular/README.md), [`docs/tabular_data_inventory.md`](docs/tabular_data_inventory.md) |
+| Profile assembler | Planned, not implemented | [`scripts/profile/README.md`](scripts/profile/README.md), [`docs/asset_profile_schema.md`](docs/asset_profile_schema.md) |
+
+The next practical Lockport step is human source-page review of OCR-heavy NAES O&M and GMCH/Delphi ESA evidence before any downstream model values are accepted.
+
+## Repo Layout
+
+```text
 diligence-extractor/
-├── CLAUDE.md                 # project context for Claude (read this first)
+├── README.md
+├── CLAUDE.md
+├── requirements.txt
 ├── scripts/
-│   ├── pdf/                  # PDF pipeline (built)
-│   ├── navigator/            # data-room inventory + metadata navigation
-│   ├── tabular/              # Excel/CSV pipeline (planned)
-│   └── profile/              # asset_profile.md assembler (planned)
+│   ├── pdf/                 # PDF triage, conversion, validation, manifesting
+│   ├── navigator/           # data-room inventory and query-run evidence packages
+│   ├── tabular/             # planned Excel/CSV ingestion layer
+│   └── profile/             # planned asset_profile.md assembler
+├── notebooks/
+│   └── daily_heat_rate_analysis.ipynb
 ├── docs/
-│   ├── architecture.md       # PDF pipeline design
-│   ├── navigator_architecture.md # evidence backbone + playbook boundary
-│   ├── asset_profile_schema.md  # design target — what good output looks like
-│   ├── learning_logs/       # generic diligence-extractor methodology
-│   ├── playbooks/            # domain-specific diligence playbooks
-│   ├── nuances.md            # 19 documented PDF failure modes
-│   ├── findings/             # per-asset experiment results
-│   └── plans/                # active + completed plans
-├── data/                     # ◾ GITIGNORED — confidential source data rooms
-└── outputs/                  # ◾ GITIGNORED — generated, per asset
-    └── <asset>/
-        ├── catalog/          # asset-wide inventory and navigation
-        ├── query_runs/       # one self-contained folder per diligence question
-        ├── analytics/        # model-input analysis runs
-        ├── evidence_store/   # future cross-query fact store
-        └── asset_profile.md  # the deliverable
+│   ├── README.md            # documentation map
+│   ├── architecture.md      # PDF pipeline design
+│   ├── navigator_architecture.md
+│   ├── asset_profile_schema.md
+│   ├── findings/            # checked-in experiment findings and output summaries
+│   ├── learning_logs/       # durable methodology notes
+│   ├── plans/               # active and completed plans
+│   ├── playbooks/           # domain-specific diligence playbooks
+│   └── extra/tasks_history/ # session handoffs
+├── tests/
+├── data/                    # gitignored, confidential source files
+└── outputs/                 # gitignored, generated artifacts
 ```
 
-## Quick start
+## Setup
 
 ```bash
-# install deps (markitdown, docling, pdfplumber)
+python3 -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
+```
 
-# convert a single PDF or a folder for an ad-hoc analysis
+Optional, but recommended before committing notebooks or opening notebooks locally:
+
+```bash
+pip install jupyter nbstripout
+nbstripout --install
+```
+
+## Expected Local Data Layout
+
+The scripts expect confidential source files to live locally under `data/<asset>/`, usually with a seller index workbook and the numbered data-room folders.
+
+Example:
+
+```text
+data/
+  lockport/
+    index-....xlsx
+    1 ...
+    2 ...
+    3 ...
+```
+
+Generated artifacts should go under `outputs/<asset>/`.
+
+## Common Workflows
+
+Run a PDF smoke test:
+
+```bash
 python scripts/pdf/pipeline.py /path/to/pdfs --out outputs/<asset>/analytics/pdf_smoke_test/pdf_extraction
+```
 
-# build Phase 1 data-room navigation artifacts
+Regenerate the Lockport LTSA/O&M navigator package:
+
+```bash
 .venv/bin/python scripts/navigator/inventory.py lockport --data-root data --out outputs/lockport
-
-# build Phase 2 focused LTSA searchable surface
 .venv/bin/python scripts/navigator/search_surface.py lockport --query ltsa --scope focused --data-root data --out outputs/lockport
-
-# run Phase 3 targeted OCR on blocked/failed LTSA candidates
 .venv/bin/python scripts/navigator/ocr_unblock.py lockport --query ltsa --scope targeted --out outputs/lockport
-
-# label OCR quality risks before using OCR text as evidence
 .venv/bin/python scripts/navigator/ocr_quality_audit.py lockport --query ltsa --out outputs/lockport
-
-# assess Lockport's service / operating / risk contract stack
-.venv/bin/python scripts/navigator/service_structure_assessment.py lockport --query ltsa --out outputs/lockport --gt-models-root /Users/divy/code/work/infrasure_git_codes/gt_models/data/assets/lockport
-
-# build Phase 4B clause-review candidates and model review drafts
-.venv/bin/python scripts/navigator/clause_review.py lockport --query ltsa --out outputs/lockport --gt-models-root /Users/divy/code/work/infrasure_git_codes/gt_models/data/assets/lockport
-
-# validate source rows/pages where possible and keep OCR-heavy facts review-gated
-.venv/bin/python scripts/navigator/source_validation.py lockport --query ltsa --out outputs/lockport --gt-models-root /Users/divy/code/work/infrasure_git_codes/gt_models/data/assets/lockport
-
-# render page-image citation packets for review-gated PDF evidence
+.venv/bin/python scripts/navigator/service_structure_assessment.py lockport --query ltsa --out outputs/lockport --gt-models-root /path/to/gt_models/data/assets/lockport
+.venv/bin/python scripts/navigator/clause_review.py lockport --query ltsa --out outputs/lockport --gt-models-root /path/to/gt_models/data/assets/lockport
+.venv/bin/python scripts/navigator/source_validation.py lockport --query ltsa --out outputs/lockport --gt-models-root /path/to/gt_models/data/assets/lockport
 .venv/bin/python scripts/navigator/page_citations.py lockport --query ltsa --out outputs/lockport
 ```
 
-Navigator outputs use the v2 query-run structure: asset-wide inventory under `outputs/<asset>/catalog/`, question-specific artifacts under `outputs/<asset>/query_runs/<query>/`, and analysis runs under `outputs/<asset>/analytics/`.
+Open the daily heat-rate notebook:
 
-## Where things live
+```bash
+jupyter notebook notebooks/daily_heat_rate_analysis.ipynb
+```
 
-- **Architecture & design:** [`docs/architecture.md`](docs/architecture.md)
-- **Navigator architecture:** [`docs/navigator_architecture.md`](docs/navigator_architecture.md)
-- **Diligence extractor learning logs:** [`docs/learning_logs/`](docs/learning_logs/)
-- **Gas thermal diligence playbook:** [`docs/playbooks/gas_thermal_diligence.md`](docs/playbooks/gas_thermal_diligence.md)
-- **Strategic discussions:** [`docs/discussions/`](docs/discussions/)
-- **Model-facing navigator roadmap:** [`docs/plans/model_facing_diligence_navigator.md`](docs/plans/model_facing_diligence_navigator.md)
-- **Lockport question register:** [`docs/plans/lockport_question_register.md`](docs/plans/lockport_question_register.md)
-- **Failure-mode catalog:** [`docs/nuances.md`](docs/nuances.md)
-- **Active improvements roadmap:** [`docs/plans/improvements.md`](docs/plans/improvements.md)
-- **Lockport experiment findings:** [`docs/findings/lockport/`](docs/findings/lockport/)
+Render a notebook to a shareable HTML file under gitignored `outputs/`:
 
-## Status
+```bash
+python3 -m jupyter nbconvert \
+  --to html --execute \
+  --output-dir outputs/<asset>/reports/ \
+  --output daily_heat_rate_analysis.html \
+  notebooks/daily_heat_rate_analysis.ipynb
+```
 
-- Pipeline prototype: working
-- Navigator inventory: working for Lockport and Deal 2 seller indexes
-- Focused LTSA search surface: implemented for Lockport Phase 2
-- Targeted OCR unblock: implemented for Lockport Phase 3 selected LTSA/O&M candidates
-- OCR quality audit: implemented for Phase 3 outputs; labels orientation, watermark/stamp, barcode/visual-artifact, table-layout, and numeric-integrity review risks
-- Contract-stack assessment: implemented for Lockport Phase 4A; separates OEM LTSA/OEM CSA, NAES O&M, GE/HGP major-maintenance, GMCH/Delphi ESA, and CCI/CCES commercial context
-- Clause review: implemented for Lockport Phase 4B candidate clauses; writes review-required clause facts and draft model exports without mutating `gt_models`
-- Source validation: implemented for Lockport Phase 4C; validates workbook rows and native PDF text refs while keeping OCR-heavy contract facts page-review gated
-- Page citation packet: implemented for Lockport Phase 4D; preserves seller/original/local paths and renders exact or clearly-estimated PDF page images for source review
-- Currently handles: native-text PDFs (markitdown for prose, docling for tables), targeted local OCR via docling/RapidOCR on CPU
-- Doesn't yet handle (planned, see improvements.md): broad scanned-PDF OCR, human-accepted model updates, multi-page triage sampling, structured table → DuckDB layer
+## Verification
+
+Use these before pushing:
+
+```bash
+.venv/bin/python -m unittest discover -s tests
+.venv/bin/python -m compileall scripts/navigator
+git diff --check
+git ls-files data outputs
+```
+
+`git ls-files data outputs` should print nothing. If it prints files, remove those files from the index before pushing.
+
+## Important Boundaries
+
+- Do not commit `data/` or `outputs/`.
+- Do not promote OCR-derived values into model inputs without page/source review.
+- Do not treat a current search non-finding as final evidence of absence unless coverage criteria are explicit.
+- Do not write directly into downstream model repos from navigator scripts.
+- Keep Lockport-specific findings in Lockport docs or generated outputs; promote only reusable concepts into the navigator backbone.
 
 ## Provenance
 
-Originally built inside the user's Obsidian Learning vault as an experiment. Promoted to its own repo on 2026-05-08 to separate active project work (code + data) from general knowledge (tool guides, principles).
+Originally built inside the user's Obsidian learning vault as a PDF-conversion experiment. Promoted to this repo on 2026-05-08 so active project work, code, tests, and checked-in findings could live separately from general notes.
